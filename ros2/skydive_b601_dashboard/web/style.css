@@ -140,6 +140,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tile-label b { color: var(--accent); font-weight: 600; margin-right: 8px; }
 .tile-label .role { color: var(--text); font-weight: 600; font-size: 15px; letter-spacing: 0.1em; margin-right: 10px; }
 .tile-label .topic { color: var(--muted); font-size: 12px; }
+.tile-height { /* on a SIDE camera: the tool's height */
+  position: absolute;
+  left: 26px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px 7px;
+  background: rgba(0, 0, 0, 0.78);
+  border-left: 3px solid var(--accent);
+  font-family: var(--mono);
+  max-width: calc(100% - 52px);
+}
+.tile-height .what { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; }
+.tile-height .value { color: var(--muted); font-size: 14px; }
+.tile-height .value b { color: var(--text); font-size: 30px; font-weight: 600; margin-right: 4px; }
+.tile-height .note { color: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
 .tile-empty {
   position: absolute;
   inset: 0;

@@ -177,6 +177,8 @@ ros.subscribe(
     const p = m.pose.position;
     const mm = (v) => fixed(v * 1000, 0);
     $("xyz").textContent = `${mm(p.x)} / ${mm(p.y)} / ${mm(p.z)}`;
+    toolZmm = mm(p.z);
+    document.querySelectorAll(".tool-z-value").forEach((el) => (el.textContent = toolZmm));
     const [r, pi, y] = rpy(m.pose.orientation).map((v) => fixed((v * 180) / Math.PI, 0));
     $("rpy").textContent = `${r} / ${pi} / ${y}`;
   },
@@ -478,6 +480,10 @@ function chosenCameras() {
   return (settings.cameras ?? autoCameras).slice(0, MAX_CAMERAS);
 }
 
+// A SIDE camera shows how high the fingertips are: the tool's height is put on it
+let toolZmm = "—";
+const isSide = (topicName) => /\bSIDE\b/i.test(roleOf(topicName));
+
 function renderCameras() {
   cameraCleanups.forEach((f) => f());
   cameraCleanups = [];
@@ -497,7 +503,12 @@ function renderCameras() {
       `<div class="tile-empty">NO SIGNAL<small>${escapeHtml(cam.topic)}</small></div>` +
       `<div class="tile-label"><b>CAM ${String(i + 1).padStart(2, "0")}</b>` +
       (roleOf(cam.topic) ? `<span class="role">${escapeHtml(roleOf(cam.topic))}</span>` : "") +
-      `<span class="topic">${escapeHtml(cam.topic)}</span></div>`;
+      `<span class="topic">${escapeHtml(cam.topic)}</span></div>` +
+      (isSide(cam.topic)
+        ? `<div class="tile-height"><span class="what">TOOL Z · HEIGHT ABOVE THE TABLE</span>` +
+          `<span class="value"><b class="tool-z-value">${toolZmm}</b> mm</span>` +
+          `<span class="note">SIDE VIEW: CHECK THE FINGERTIPS' HEIGHT HERE</span></div>`
+        : "");
     grid.appendChild(tile);
     const img = tile.querySelector("img");
     if (cam.type.endsWith("CompressedImage")) {
