@@ -80,7 +80,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   cursor: pointer;
 }
 .go-sign.move { background: var(--ok); }
-.go-sign.obey { background: var(--danger); }
+.go-sign.wait { background: var(--danger); }
 .instruction .go-sign { width: 100%; }
 .clock { font-family: var(--mono); font-size: 26px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); min-width: 5.2em; text-align: right; }
 .go-sign:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }

@@ -174,3 +174,13 @@ def test_sim_cameras_draw_the_arm(ros):
     finally:
         executor.remove_node(camera)
         camera.destroy_node()
+
+
+def test_a_wrist_limit_on_the_way_down_says_to_tilt_down():
+    from skydive_b601_dashboard.jog_node import with_hint
+
+    why = "out of reach on the way (4 mm, 1 deg off): joint4 at the limit"
+    assert with_hint(why, [0, 0, -0.02]) == why + ": tilt the gripper down (PITCH DOWN) to go lower"
+    assert with_hint(why, [0.02, 0, 0]) == why  # not going down
+    other = "out of reach on the way (4 mm, 1 deg off): joint2 at the limit"
+    assert with_hint(other, [0, 0, -0.02]) == other

@@ -112,6 +112,11 @@ def test_enable_command_move_to_pose_disable(ros):
     assert response.success, response.message
     assert response.duration_s == pytest.approx(0.2, abs=0.01)
     spin_until(executor, lambda: abs(position(seen, "joint1")) < 1e-3)
+    spin_until(executor, lambda: seen["status"][-1].pose == "", timeout_s=8.0)
+    # Already there: nothing to move, and the node lives on (an int 0 aborted it)
+    response = call(executor, client, MoveToPose, "move_to_pose", MoveToPose.Request(pose="rest"))
+    assert response.success, response.message
+    assert response.duration_s == 0.0
 
     response = call(executor, client, MoveToPose, "move_to_pose", MoveToPose.Request(pose="home"))
     assert not response.success and "no pose 'home'" in response.message

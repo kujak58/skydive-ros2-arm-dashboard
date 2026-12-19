@@ -423,16 +423,20 @@ $("jaw-target").onchange = () => {
 // ---------- the sign for agents (sends nothing) ----------
 
 const SIGN_STORE = "skydive.sign";
-let signMove = localStorage.getItem(SIGN_STORE) === "move"; // OBEY until switched
+let signMove = localStorage.getItem(SIGN_STORE) === "move"; // WAIT until switched
+// While the instruction is being written the sign says WAIT; leaving the box
+// brings back what it said before
+let writingInstruction = false;
 function showSign() {
   const sign = $("go-sign");
-  sign.textContent = signMove ? "YOU SHOULD MOVE" : "YOU SHOULD OBEY";
-  sign.className = "go-sign " + (signMove ? "move" : "obey");
+  const move = signMove && !writingInstruction;
+  sign.textContent = move ? "YOU SHOULD MOVE" : "YOU SHOULD WAIT (DO NOT MOVE)";
+  sign.className = "go-sign " + (move ? "move" : "wait");
   sign.setAttribute("aria-pressed", String(signMove));
 }
 $("go-sign").onclick = () => {
   signMove = !signMove;
-  localStorage.setItem(SIGN_STORE, signMove ? "move" : "obey");
+  localStorage.setItem(SIGN_STORE, signMove ? "move" : "wait");
   showSign();
 };
 showSign();
@@ -441,6 +445,14 @@ showSign();
 
 const box = $("instruction");
 box.value = localStorage.getItem(INSTRUCTION_STORE) || "";
+box.addEventListener("focus", () => {
+  writingInstruction = true;
+  showSign();
+});
+box.addEventListener("blur", () => {
+  writingInstruction = false;
+  showSign();
+});
 let instructionTimer = null;
 box.oninput = () => {
   $("instruction-meta").className = "meta";

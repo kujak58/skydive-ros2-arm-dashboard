@@ -53,6 +53,19 @@ def quaternion(matrix: np.ndarray) -> tuple[float, float, float, float]:
     return float(x), float(y), float(z), float(np.cos(angle / 2))
 
 
+# Going down with the gripper level, the wrist (joint4) runs out of travel
+# about 7 cm above the table: tilted down, the arm reaches the table.
+WRIST_PITCH_JOINT = "joint4"
+PITCH_DOWN_HINT = "tilt the gripper down (PITCH DOWN) to go lower"
+
+
+def with_hint(why: str, translation_m) -> str:
+    """A refusal with the next thing to try, when there is one."""
+    if translation_m[2] < 0 and f"{WRIST_PITCH_JOINT} at the limit" in why:
+        return f"{why}: {PITCH_DOWN_HINT}"
+    return why
+
+
 class JogNode(Node):
     def __init__(self, **kwargs):
         super().__init__("skydive_b601_jog", **kwargs)
@@ -133,7 +146,7 @@ class JogNode(Node):
 
     def _on_jog(self, request: Jog.Request, response: Jog.Response):
         try:
-            response.duration_s = self._plan(request)
+            response.duration_s = float(self._plan(request))
         except (PlanError, ArmError) as exc:
             response.success = False
             response.message = str(exc)
@@ -156,10 +169,13 @@ class JogNode(Node):
         if not all(isfinite(v) for v in values):
             raise PlanError("translation and rotation must be finite")
         start = self._queue[-1] if self._queue else self._goal
-        plan = self._chain.plan_jog(
-            start, request.translation_m, request.rotation_rad, self._linear, self._angular,
-            self._rate_hz,
-        )  # fmt: skip
+        try:
+            plan = self._chain.plan_jog(
+                start, request.translation_m, request.rotation_rad, self._linear, self._angular,
+                self._rate_hz,
+            )  # fmt: skip
+        except PlanError as exc:
+            raise PlanError(with_hint(str(exc), request.translation_m)) from exc
         if self._collision is not None:
             why = self._collision.check_path([start, *plan.waypoints])
             if why:

@@ -457,7 +457,8 @@ class B601ArmNode(Node):
     def _on_move_to_pose(self, request: MoveToPose.Request, response: MoveToPose.Response):
         try:
             speed = request.speed_rad_s if request.speed_rad_s > 0 else None
-            response.duration_s = self._require_runner().move_to_pose(request.pose, speed)
+            # A float: an int (no move, already there) aborts the whole node
+            response.duration_s = float(self._require_runner().move_to_pose(request.pose, speed))
         except (ArmError, RequestError) as exc:
             response.success = False
             response.message = str(exc)

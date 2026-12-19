@@ -100,7 +100,7 @@ class _PoseMove:
 
     @property
     def duration_s(self) -> float:
-        return sum(self.durations_s)
+        return float(sum(self.durations_s))  # 0.0, not 0, with nothing to move
 
     def goal(self, elapsed: float) -> dict[str, float] | None:
         """The goal ``elapsed`` s after the start; None once it is over."""

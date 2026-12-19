@@ -39,7 +39,7 @@ open http://localhost:9080
 ![](docs/dashboard.png)
 
 - 動かす前に **SETTINGS**（右下）の ROBOT で **TORQUE ON** → **READY**（構えの姿勢）。トルクと姿勢のボタンは、AI がうっかり押さないように SETTINGS の中にだけ置いています。腕が動けない間は SETTINGS ボタンの枠が太くなります。
-- **YOU SHOULD MOVE / OBEY**（INSTRUCTION の下）: 押すたびに緑の MOVE と赤の OBEY が切り替わる、画面を見ている AI（Skydive）への合図です。何も送信しません。ブラウザごとに覚えていて、最初は WAIT。
+- **YOU SHOULD MOVE / WAIT (DO NOT MOVE)**（INSTRUCTION の下）: 押すたびに緑の MOVE と赤の WAIT が切り替わる、画面を見ている AI（Skydive）への合図です。何も送信しません。ブラウザごとに覚えていて、最初は WAIT。INSTRUCTION に書いている間（入力欄にカーソルがある間）は WAIT になり、欄から外れると元の表示（MOVE なら MOVE）に戻ります。
 - **時刻**（右上）: この画面を開いている PC の時刻。REFUSED の枠にも、断られた時刻を出します。
 - **TRANSLATE / ROTATE**: 1回押すと手先（グリッパーの先）が1歩動きます。1歩は TRANSLATE が 5 / 20 / 50 mm、ROTATE が 1 / 5 / 15° から選びます（最初は 20 mm、5°）。ボタンの向きは**ロボットの後ろ（ロボットのカメラ）から見た向き**です（TRANSLATE: BACK / FORWARD、LEFT / RIGHT、DOWN / UP。ROTATE: ROLL − / +、PITCH DOWN / UP、YAW LEFT / RIGHT）。送る値はロボットの台座の座標（+X 前、+Y ロボットの左、+Z 上）で、回転は台座の軸まわり、手先の点を中心に。関節は目標に同時に着くように速度をそろえて動かします（軽い手首だけが先に動かない）。
 - **REFUSED**: 届かない・特異姿勢に近い・URDF でぶつかる、などで断られた操作は、右のパネルの GRIP の下に赤枠で大きく、何を断ったかと理由を出します（次の操作で消えます）。
