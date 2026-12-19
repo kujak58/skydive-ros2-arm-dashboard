@@ -21,7 +21,7 @@ limit_margin_rad: 0.1     # measured position beyond the limits by more than thi
 temperature_warn_c: 80    # reported in warnings
 temperature_limit_c: 100  # fault (Seeed's LeRobot plugin stops at 100 C)
 
-pose_speed_rad_s: 0.5     # move_to_pose: speed of the joint that moves farthest
+pose_speed_rad_s: 2.0     # move_to_pose: speed of the joint that moves farthest (joint2/3 max)
 
 # Self-collision (with the URDF): commands that would make two links touch,
 # or a link go below the floor, are refused. floor_z_m: the surface the base
@@ -75,7 +75,7 @@ pose_stages:
     - [joint4, joint5, joint6]
     - [joint1, joint2, joint3]
     - [gripper]
-pose_stage_pause_s: 1.0
+pose_stage_pause_s: 0.2
 poses:
   # READY leaves the gripper out: moving there never opens or drops what it holds.
   # REST closes it last (pose_stages).

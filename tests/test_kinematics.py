@@ -95,6 +95,18 @@ def test_jog_rotates_about_the_base_axis_at_the_tool(chain):
     assert np.allclose(turned, [0, 0, math.radians(5)], atol=0.01)
 
 
+def test_a_jog_too_fast_for_a_joint_is_slowed_down_not_refused(chain):
+    q0 = chain.vector(BENT)
+    rate = 50.0
+    plan = chain.plan_jog(q0, [0, 0, -0.04], [0, 0, 0], 5.0, 0.5, rate)  # 5 m/s asked
+    assert plan.duration_s > 0.04 / 5.0  # slower than asked
+    path = np.array([q0, *plan.waypoints])
+    dt = plan.duration_s / len(plan.waypoints)
+    assert np.all(np.abs(np.diff(path, axis=0)) / dt <= chain.max_velocity * 1.001)
+    end = chain.forward(plan.waypoints[-1])[:3, 3]
+    assert np.allclose(end, chain.forward(q0)[:3, 3] + [0, 0, -0.04], atol=1e-3)
+
+
 def test_jog_out_of_reach_is_refused_whole(chain):
     # Stretching out: the arm passes its singularity before running out of reach
     with pytest.raises(PlanError, match="out of reach|singularity"):

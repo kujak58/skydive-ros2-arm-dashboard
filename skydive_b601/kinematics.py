@@ -26,6 +26,10 @@ from .errors import ConfigError
 MOVING = ("revolute", "continuous")
 
 
+# A jog step is slowed down to keep every joint within its speed, at most this much
+MAX_SLOWDOWN = 10.0
+
+
 class PlanError(ValueError):
     """A jog that cannot be done. Nothing was sent; the text says why."""
 
@@ -288,12 +292,31 @@ class Chain:
         distance, angle = float(np.linalg.norm(dp)), float(np.linalg.norm(dr))
         if distance == 0 and angle == 0:
             raise PlanError("empty step")
-        # Smoothstep (peak speed 1.5 x average): the average speed is the one asked
+        # Smoothstep (peak speed 1.5 x average): the average speed is the one asked.
+        # A step some joint cannot keep up with is planned again, slower: only
+        # one that would need it MAX_SLOWDOWN times slower (a singularity) is refused.
         duration = max(distance / linear_speed_m_s, angle / angular_speed_rad_s, 0.1)
+        slowest = duration * MAX_SLOWDOWN
+        while True:
+            waypoints, over = self._jog_path(start, pose, dp, dr, duration, rate_hz, params)
+            if over is None:
+                return JogPlan(waypoints, duration)
+            i, ratio = over
+            if duration * ratio * 1.05 > slowest:
+                speed = ratio * self.max_velocity[i]
+                raise PlanError(
+                    f"too close to a singularity: {self.names[i]} would need "
+                    f"{speed:.1f} rad/s (max {self.max_velocity[i]:g}). Try another pose"
+                )
+            duration *= ratio * 1.05
+
+    def _jog_path(self, start, pose, dp, dr, duration, rate_hz, params):
+        """The waypoints, and (joint, speed / its max) for the joint most over
+        its speed, or None when every joint keeps up. Raises PlanError."""
         steps = max(2, math.ceil(duration * rate_hz))
         dt = duration / steps
         q = start
-        waypoints = []
+        waypoints, worst = [], (0, 1.0)
         for k in range(1, steps + 1):
             t = k / steps
             s = 3 * t * t - 2 * t * t * t
@@ -301,17 +324,13 @@ class Chain:
             result = self.solve(target, q, params)
             if not result.converged:
                 raise PlanError(self._unreachable(result, k == steps))
-            speed = np.abs(result.positions - q) / dt
-            fast = speed > self.max_velocity
-            if np.any(fast):
-                i = int(np.argmax(speed / self.max_velocity))
-                raise PlanError(
-                    f"too close to a singularity: {self.names[i]} would need "
-                    f"{speed[i]:.1f} rad/s (max {self.max_velocity[i]:g}). Try another pose"
-                )
+            ratios = np.abs(result.positions - q) / dt / self.max_velocity
+            i = int(np.argmax(ratios))
+            if ratios[i] > worst[1]:
+                worst = (i, float(ratios[i]))
             q = result.positions
             waypoints.append(q)
-        return JogPlan(waypoints, duration)
+        return waypoints, (worst if worst[1] > 1.0 else None)
 
     def _unreachable(self, result: IKResult, at_end: bool) -> str:
         at_limit = [

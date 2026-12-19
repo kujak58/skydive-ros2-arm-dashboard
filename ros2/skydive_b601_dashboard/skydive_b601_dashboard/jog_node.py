@@ -77,8 +77,8 @@ class JogNode(Node):
                 "base_frame": "base_link",
                 "tool_frame": "end_link",
                 "rate_hz": 50.0,
-                "linear_speed_m_s": 0.05,
-                "angular_speed_rad_s": 0.5,
+                "linear_speed_m_s": 0.25,
+                "angular_speed_rad_s": 2.5,
                 "pose_rate_hz": 20.0,
             }.items()
         }
