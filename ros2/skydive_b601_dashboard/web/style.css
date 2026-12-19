@@ -157,6 +157,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tile-height .value { color: var(--muted); font-size: 14px; }
 .tile-height .value b { color: var(--text); font-size: 30px; font-weight: 600; margin-right: 4px; }
 .tile-height .note { color: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
+.tile-height .rule { color: var(--warn); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
 .tile-empty {
   position: absolute;
   inset: 0;

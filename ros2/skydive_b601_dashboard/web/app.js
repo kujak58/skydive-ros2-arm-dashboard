@@ -480,7 +480,8 @@ function chosenCameras() {
   return (settings.cameras ?? autoCameras).slice(0, MAX_CAMERAS);
 }
 
-// A SIDE camera shows how high the fingertips are: the tool's height is put on it
+// A SIDE camera shows how high the fingertips are: the tool's height is put on
+// it, with when to grip (closed higher up, the fingers slip off the object)
 let toolZmm = "—";
 const isSide = (topicName) => /\bSIDE\b/i.test(roleOf(topicName));
 
@@ -507,7 +508,8 @@ function renderCameras() {
       (isSide(cam.topic)
         ? `<div class="tile-height"><span class="what">TOOL Z · HEIGHT ABOVE THE TABLE</span>` +
           `<span class="value"><b class="tool-z-value">${toolZmm}</b> mm</span>` +
-          `<span class="note">SIDE VIEW: CHECK THE FINGERTIPS' HEIGHT HERE</span></div>`
+          `<span class="note">SIDE VIEW: CHECK THE FINGERTIPS' HEIGHT HERE</span>` +
+          `<span class="rule">DO NOT CLOSE THE GRIP UNTIL THE FINGERTIPS ARE BELOW THE MIDDLE OF THE OBJECT</span></div>`
         : "");
     grid.appendChild(tile);
     const img = tile.querySelector("img");
