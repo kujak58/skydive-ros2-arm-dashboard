@@ -399,18 +399,11 @@ document.querySelectorAll("[data-turn]").forEach((button) => {
 });
 
 
-$("grip-open").onclick = () => {
-  jawTouched = false;
-  act("OPEN GRIP", "grip", () => call("gripper_open"));
-};
-$("grip-close").onclick = () => {
-  jawTouched = false;
-  act("CLOSE GRIP", "grip", () => call("gripper_close"));
-};
-
 let jawTimer = null;
 let jawTouched = false; // the slider follows the measured jaw until it is used
+let measuredJawMm = null;
 function showJaw(mm) {
+  measuredJawMm = mm;
   $("jaw").textContent = fixed(mm, 0);
   wristView.jawMm = fixed(mm, 0);
   document.querySelectorAll(".jaw-value").forEach((el) => (el.textContent = wristView.jawMm));
@@ -434,6 +427,24 @@ $("jaw-target").onchange = () => {
   clearTimeout(jawTimer);
   sendJaw();
 };
+// Jaw steps: from where the jaw is (on an object: its width), or from the last
+// step's target while the fingers are still getting there
+const JAW_STEP_FOLLOW_MS = 1500;
+let lastJawStep = { mm: null, at: 0 };
+document.querySelectorAll("[data-jaw]").forEach((button) => {
+  button.onclick = () => {
+    const recent = performance.now() - lastJawStep.at < JAW_STEP_FOLLOW_MS;
+    const from = recent ? lastJawStep.mm : measuredJawMm;
+    if (from === null) return;
+    const mm = Math.min(Math.max(Math.round(from + Number(button.dataset.jaw)), 0), JAW_MAX_MM);
+    lastJawStep = { mm, at: performance.now() };
+    jawTouched = true;
+    $("jaw-target").value = mm;
+    $("jaw-target-value").textContent = mm;
+    clearTimeout(jawTimer);
+    sendJaw();
+  };
+});
 
 // ---------- the sign for agents (sends nothing) ----------
 
@@ -533,7 +544,7 @@ function renderCameras() {
         ? `<div class="tile-height"><span class="what">JAW OPENING · J7 GRIP FORCE</span>` +
           `<span class="value"><b class="jaw-value">${wristView.jawMm}</b> mm` +
           `<b class="j7-force-value second">${wristView.forceNm}</b> N·m</span>` +
-          `<span class="rule">JAW SLIDER: OBJECT'S WIDTH, A BIT NARROWER. NEVER SQUEEZE SHUT</span></div>`
+          `<span class="rule">JAW: THE OBJECT'S WIDTH, THEN −2 / −5 MM. NEVER SQUEEZE SHUT</span></div>`
         : "");
     grid.appendChild(tile);
     const img = tile.querySelector("img");

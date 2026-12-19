@@ -84,9 +84,15 @@
       </div>
       <section class="block">
         <div class="label"><span class="idx">04</span>GRIP<span class="label-value">JAW <b id="jaw-target-value">—</b> mm</span></div>
-        <div class="row two">
-          <button id="grip-open" class="btn needs-armed">OPEN GRIP</button>
-          <button id="grip-close" class="btn needs-armed">CLOSE GRIP</button>
+        <!-- Narrower on the left, wider on the right, as on the slider. No
+             close-all-the-way button: it crushed soft things (a banana) -->
+        <div class="row jaw-steps" role="group" aria-label="Jaw steps (mm)">
+          <button class="btn needs-armed" data-jaw="-20" data-name="JAW −20 MM" title="Narrower by 20 mm">◀ −20</button>
+          <button class="btn needs-armed" data-jaw="-5" data-name="JAW −5 MM">−5</button>
+          <button class="btn needs-armed" data-jaw="-2" data-name="JAW −2 MM">−2</button>
+          <button class="btn needs-armed" data-jaw="2" data-name="JAW +2 MM">+2</button>
+          <button class="btn needs-armed" data-jaw="5" data-name="JAW +5 MM">+5</button>
+          <button class="btn needs-armed" data-jaw="20" data-name="JAW +20 MM" title="Wider by 20 mm">+20 ▶</button>
         </div>
         <input type="range" id="jaw-target" min="0" max="75" value="0" class="needs-armed" aria-label="Jaw opening (mm), 0 closed to 75" title="0 (closed) to 75 mm">
       </section>
