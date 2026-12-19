@@ -188,7 +188,7 @@ class JogNode(Node):
             )  # fmt: skip
         except PlanError as exc:
             raise PlanError(with_hint(str(exc), request.translation_m)) from exc
-        waypoints = [self._commanded(q) for q in plan.waypoints]
+        waypoints = self._commanded_path(start, plan.waypoints)
         if self._collision is not None:
             why = self._collision.check_path([start, *waypoints])
             if why:
@@ -203,12 +203,17 @@ class JogNode(Node):
     def _actual(self, encoder: np.ndarray) -> np.ndarray:
         return encoder if self._sag is None else self._sag.actual(encoder)
 
-    def _commanded(self, actual: np.ndarray) -> np.ndarray:
-        """Encoder angles for ``actual``, kept within the joint limits (the sag
-        is a few degrees: at a limit the joint stops there)."""
+    def _commanded_path(self, start: np.ndarray, path: list[np.ndarray]) -> list[np.ndarray]:
+        """Encoder angles for each of ``path`` (actual angles), kept within the
+        joint limits (the sag is a few degrees: at a limit the joint stops
+        there). Each starts from the last one's: the waypoints are close."""
         if self._sag is None:
-            return actual
-        return np.clip(self._sag.commanded(actual), self._chain.lower, self._chain.upper)
+            return list(path)
+        out, guess = [], start
+        for actual in path:
+            guess = self._sag.commanded(actual, guess)
+            out.append(np.clip(guess, self._chain.lower, self._chain.upper))
+        return out
 
     def _on_stop(self, _request, response: Trigger.Response):
         self._clear("stopped")

@@ -29,9 +29,10 @@ from .kinematics import Chain
 # rad of sag per N m of holding torque (joints left out do not sag)
 B601_DM_RAD_PER_NM = {"joint2": 0.026, "joint3": 0.005}
 GRAVITY_M_S2 = 9.81
+_UP = np.array([0.0, 0.0, 1.0])
 # commanded(): fixed-point steps (the sag changes little with the pose)
-_MAX_ITERATIONS = 50
-_TOLERANCE_RAD = 1e-9
+_MAX_ITERATIONS = 20
+_TOLERANCE_RAD = 1e-5  # 0.0006 degrees
 
 
 class SagModel:
@@ -51,6 +52,11 @@ class SagModel:
         self.chain = chain
         self._masses = {k: (float(m), np.asarray(c, dtype=float)) for k, (m, c) in masses.items()}
         self.rate = np.array([float(rad_per_nm.get(n, 0.0)) for n in chain.names])
+        # The chain's links in frames() order, each with its mass, and where
+        # each joint is in that order
+        links = [name for name, _ in chain.frames(np.zeros(len(chain.names)))]
+        self._link_mass = [self._masses.get(name, (0.0, np.zeros(3))) for name in links]
+        self._joint_links = [(links.index(child), axis) for child, axis in chain.joint_axes()]
 
     @classmethod
     def from_urdf(
@@ -85,24 +91,26 @@ class SagModel:
 
     def holding_torques(self, q: np.ndarray) -> np.ndarray:
         """The torque (N m) each joint gives to hold the arm still at ``q``."""
-        frames = self.chain.frames(np.asarray(q, dtype=float))
-        links = [name for name, _ in frames]
-        poses = dict(frames)
-        # Each link's weight and where its centre of mass is (base frame)
-        weights = [
-            (links.index(name), poses[name][:3, :3] @ com + poses[name][:3, 3], mass)
-            for name, (mass, com) in self._masses.items()
-            if name in poses
-        ]
+        poses = self.chain.frames(np.asarray(q, dtype=float))
+        # Mass-weighted centres of mass, summed from the tip back: what each
+        # joint carries (a weight's moment is linear in where it hangs)
+        moment = np.zeros(3)
+        mass = 0.0
+        carried = [None] * len(poses)
+        for k in range(len(poses) - 1, -1, -1):
+            m, com = self._link_mass[k]
+            if m:
+                frame = poses[k][1]
+                moment = moment + m * (frame[:3, :3] @ com + frame[:3, 3])
+                mass += m
+            carried[k] = (moment, mass)
         out = np.zeros(len(self.chain.names))
-        for i, (child, axis) in enumerate(self.chain.joint_axes()):
-            at = links.index(child)
-            frame = poses[child]
-            origin, direction = frame[:3, 3], frame[:3, :3] @ axis
-            for index, point, mass in weights:
-                if index >= at:  # the links this joint carries
-                    force = np.array([0.0, 0.0, -GRAVITY_M_S2 * mass])
-                    out[i] -= direction @ np.cross(point - origin, force)
+        for i, (k, axis) in enumerate(self._joint_links):
+            frame = poses[k][1]
+            moment, m = carried[k]
+            # sum of m (p - o) x (0, 0, -g), turned about the joint's axis
+            arm = moment - m * frame[:3, 3]
+            out[i] = GRAVITY_M_S2 * (frame[:3, :3] @ axis) @ np.cross(arm, _UP)
         return out
 
     def actual(self, encoder: np.ndarray) -> np.ndarray:
@@ -112,12 +120,13 @@ class SagModel:
             return q.copy()
         return q - self.rate * self.holding_torques(q)
 
-    def commanded(self, actual: np.ndarray) -> np.ndarray:
-        """The encoder angles that put the joints at ``actual``."""
+    def commanded(self, actual: np.ndarray, guess: np.ndarray | None = None) -> np.ndarray:
+        """The encoder angles that put the joints at ``actual``. ``guess``, if
+        near the answer (the last waypoint's), saves most of the steps."""
         target = np.asarray(actual, dtype=float)
-        q = target.copy()
         if not np.any(self.rate):
-            return q
+            return target.copy()
+        q = target.copy() if guess is None else np.asarray(guess, dtype=float).copy()
         for _ in range(_MAX_ITERATIONS):
             nxt = target + self.rate * self.holding_torques(q)
             if np.max(np.abs(nxt - q)) < _TOLERANCE_RAD:

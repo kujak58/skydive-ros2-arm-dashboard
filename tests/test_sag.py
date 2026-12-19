@@ -48,7 +48,7 @@ def test_no_rates_no_change_and_commanded_undoes_actual(toy):
     actual = sag.actual(q)
     assert not np.allclose(actual, q)
     assert actual[[0, 3, 4, 5]] == pytest.approx(q[[0, 3, 4, 5]])  # only those joints sag
-    assert sag.commanded(actual) == pytest.approx(q, abs=1e-6)
+    assert sag.commanded(actual) == pytest.approx(q, abs=1e-4)
 
 
 def test_unknown_joints_and_no_masses_are_refused(toy):
@@ -79,3 +79,11 @@ def test_b601_dm_measurements():
     assert z(touch) == pytest.approx(0.0, abs=0.005)
     assert z(np.zeros(6)) == pytest.approx(0.182, abs=0.005)
     assert chain.forward(touch)[2, 3] == pytest.approx(0.071, abs=0.002)  # without it
+
+
+def test_a_guess_near_the_answer_gives_the_same_answer(toy):
+    chain, urdf = toy
+    sag = SagModel.from_urdf(urdf, chain, {"joint2": 0.03, "joint3": 0.01})
+    q = np.array([0.1, -0.9, -0.5, 0.3, 0.0, 0.2])
+    actual = sag.actual(q)
+    assert sag.commanded(actual, guess=q + 0.01) == pytest.approx(q, abs=1e-4)
