@@ -187,6 +187,16 @@ def test_a_wrist_limit_on_the_way_down_says_to_tilt_down():
     assert with_hint(other, [0, 0, -0.02]) == other
 
 
+def test_the_table_in_the_way_says_it_is_safe_and_how_to_get_closer():
+    from skydive_b601_dashboard.jog_node import with_hint
+
+    why = "gripper_left_link would go below the floor (z 0 m) at joint1 +0.00 rad"
+    hinted = with_hint(why, [0, 0, -0.02])
+    assert hinted.startswith(why + ": the table is in the way (safe")
+    assert "5 mm step" in hinted and "close the grip" in hinted
+    assert with_hint(why, [0.02, 0, 0]) == why  # not going down
+
+
 def test_sag_correction_shows_and_plans_where_the_arm_sags_to():
     from skydive_b601_interfaces.msg import ArmStatus
 

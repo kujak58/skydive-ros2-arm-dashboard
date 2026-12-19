@@ -73,6 +73,8 @@ function showRefusal(kind, label, why) {
   $("refusal-why").textContent = why || "(no reason given)";
   $("refusal").classList.toggle("error", kind === "error");
   $("refusal").hidden = false;
+  // Below the controls: scrolled into view on a short screen
+  $("refusal").scrollIntoView({ block: "nearest" });
 }
 const clearRefusal = () => ($("refusal").hidden = true);
 
@@ -162,6 +164,10 @@ ros.subscribe(
         joints.push(`<span><b>J7</b>${fixed(deg, 1)}°</span>`);
         $("j7-rad").textContent = fixed(m.position[i], 3);
         $("j7-deg").textContent = fixed(deg, 1);
+        if (m.effort?.length > i) {
+          wristView.forceNm = fixed(m.effort[i], 2);
+          document.querySelectorAll(".j7-force-value").forEach((el) => (el.textContent = wristView.forceNm));
+        }
       }
       if (name === "finger_left") showJaw(2 * m.position[i] * 1000);
     });
@@ -198,6 +204,10 @@ ros.subscribe(INSTRUCTION_TOPIC, "std_msgs/msg/String", (m) => {
   if (document.activeElement !== box && box.value !== m.data) {
     box.value = m.data;
     localStorage.setItem(INSTRUCTION_STORE, m.data);
+    // When it changed: an agent done with its task looks here for more
+    const time = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    $("instruction-meta").className = "meta sent";
+    $("instruction-meta").textContent = `UPDATED ${time}`;
   }
 });
 
@@ -388,6 +398,7 @@ document.querySelectorAll("[data-turn]").forEach((button) => {
   };
 });
 
+
 $("grip-open").onclick = () => {
   jawTouched = false;
   act("OPEN GRIP", "grip", () => call("gripper_open"));
@@ -401,6 +412,8 @@ let jawTimer = null;
 let jawTouched = false; // the slider follows the measured jaw until it is used
 function showJaw(mm) {
   $("jaw").textContent = fixed(mm, 0);
+  wristView.jawMm = fixed(mm, 0);
+  document.querySelectorAll(".jaw-value").forEach((el) => (el.textContent = wristView.jawMm));
   if (!jawTouched) {
     $("jaw-target").value = Math.round(mm);
     $("jaw-target-value").textContent = Math.round(mm);
@@ -481,9 +494,14 @@ function chosenCameras() {
 }
 
 // A SIDE camera shows how high the fingertips are: the tool's height is put on
-// it, with when to grip (closed higher up, the fingers slip off the object)
+// it, with when to grip (closed higher up, the fingers slip off the object) and
+// that the table is safe (agents afraid of hitting it grip too high)
 let toolZmm = "—";
 const isSide = (topicName) => /\bSIDE\b/i.test(roleOf(topicName));
+// A WRIST camera shows how wide the jaw is and how hard the gripper (J7)
+// pulls: closed all the way, it crushes soft things (a banana)
+const wristView = { jawMm: "—", forceNm: "—" };
+const isWrist = (topicName) => /\bWRIST\b/i.test(roleOf(topicName));
 
 function renderCameras() {
   cameraCleanups.forEach((f) => f());
@@ -506,10 +524,16 @@ function renderCameras() {
       (roleOf(cam.topic) ? `<span class="role">${escapeHtml(roleOf(cam.topic))}</span>` : "") +
       `<span class="topic">${escapeHtml(cam.topic)}</span></div>` +
       (isSide(cam.topic)
-        ? `<div class="tile-height"><span class="what">TOOL Z · HEIGHT ABOVE THE TABLE</span>` +
+        ? `<div class="tile-height"><span class="what">TOOL Z · FINGERTIPS ABOVE THE TABLE</span>` +
           `<span class="value"><b class="tool-z-value">${toolZmm}</b> mm</span>` +
-          `<span class="note">SIDE VIEW: CHECK THE FINGERTIPS' HEIGHT HERE</span>` +
-          `<span class="rule">DO NOT CLOSE THE GRIP UNTIL THE FINGERTIPS ARE BELOW THE MIDDLE OF THE OBJECT</span></div>`
+          `<span class="safe">GOING LOW IS SAFE: THE ARM STOPS AT THE TABLE</span>` +
+          `<span class="rule">GRIP ONLY NEAR THE TABLE, BELOW THE OBJECT'S MIDDLE</span></div>`
+        : "") +
+      (isWrist(cam.topic)
+        ? `<div class="tile-height"><span class="what">JAW OPENING · J7 GRIP FORCE</span>` +
+          `<span class="value"><b class="jaw-value">${wristView.jawMm}</b> mm` +
+          `<b class="j7-force-value second">${wristView.forceNm}</b> N·m</span>` +
+          `<span class="rule">JAW SLIDER: OBJECT'S WIDTH, A BIT NARROWER. NEVER SQUEEZE SHUT</span></div>`
         : "");
     grid.appendChild(tile);
     const img = tile.querySelector("img");

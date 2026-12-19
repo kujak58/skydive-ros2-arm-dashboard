@@ -43,6 +43,7 @@
       <label class="label" for="instruction"><span class="idx">01</span>INSTRUCTION<span class="meta" id="instruction-meta">/skydive/instruction</span></label>
       <textarea id="instruction" rows="2" spellcheck="false" placeholder="Write an instruction, e.g. “Put the red block in the box”"></textarea>
       <button id="go-sign" class="go-sign wait" aria-pressed="false" title="A sign for agents: click to switch. It sends nothing.">YOU SHOULD WAIT (DO NOT MOVE)</button>
+      <p class="after-task">TASK DONE? WAIT ~10 S, READ THE INSTRUCTION AGAIN: CARRY ON IF IT CHANGED</p>
     </section>
 
     <div class="scroll">
@@ -98,11 +99,14 @@
     </div>
 
     <footer class="console-foot">
-      <div class="operator-note">HUMAN OPERATOR ONLY — AGENTS: DO NOT TOUCH</div>
-      <span class="endpoint" id="endpoint"></span>
+      <!-- One row, small: the room goes to the controls and the refusal above -->
+      <div class="foot-text">
+        <div class="operator-note">HUMAN OPERATOR ONLY — AGENTS: DO NOT TOUCH</div>
+        <span class="endpoint" id="endpoint"></span>
+      </div>
       <button id="stop" class="btn danger stop-main" title="Stop the motion and hold where it is">STOP</button>
       <button id="open-settings" class="btn btn-icon" aria-label="Settings">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h11M18 6h3M3 12h4M11 12h10M3 18h13M20 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h11M18 6h3M3 12h4M11 12h10M3 18h13M20 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
         SETTINGS
       </button>
     </footer>

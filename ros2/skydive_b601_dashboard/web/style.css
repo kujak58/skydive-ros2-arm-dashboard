@@ -82,9 +82,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .go-sign.move { background: var(--ok); }
 .go-sign.wait { background: var(--danger); }
 .instruction .go-sign { width: 100%; }
+.after-task { /* for agents: look for more to do */
+  margin: 8px 0 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  color: var(--muted);
+}
 .clock { font-family: var(--mono); font-size: 26px; font-weight: 500; letter-spacing: 0.06em; color: var(--text); min-width: 5.2em; text-align: right; }
 .go-sign:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.stop-main { min-height: 44px; min-width: 104px; font-size: 16px; letter-spacing: 0.2em; border-width: 2px; }
+.stop-main { min-height: 34px; min-width: 80px; font-size: 14px; letter-spacing: 0.2em; border-width: 2px; }
 .chip {
   font-family: var(--mono);
   font-size: 13px;
@@ -147,7 +155,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 10px 7px;
+  padding: 5px 9px 6px;
   background: rgba(0, 0, 0, 0.78);
   border-left: 3px solid var(--accent);
   font-family: var(--mono);
@@ -155,8 +163,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tile-height .what { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; }
 .tile-height .value { color: var(--muted); font-size: 14px; }
-.tile-height .value b { color: var(--text); font-size: 30px; font-weight: 600; margin-right: 4px; }
+.tile-height .value b { color: var(--text); font-size: 26px; font-weight: 600; margin-right: 4px; }
+.tile-height .value b.second { margin-left: 22px; }
 .tile-height .note { color: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
+.tile-height .safe { color: var(--ok); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
 .tile-height .rule { color: var(--warn); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
 .tile-empty {
   position: absolute;
@@ -222,19 +232,19 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .block { padding: 12px 16px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
 .refusal {
-  margin: 14px 16px;
-  padding: 14px 16px;
+  margin: 10px 16px;
+  padding: 10px 14px;
   border: 2px solid var(--danger);
   background: rgba(255, 77, 77, 0.08);
   display: grid;
-  gap: 8px;
+  gap: 4px;
 }
 .refusal[hidden] { display: none; }
 .refusal-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-.refusal-head > span:first-child { color: var(--danger); font-size: 24px; font-weight: 700; letter-spacing: 0.12em; }
+.refusal-head > span:first-child { color: var(--danger); font-size: 20px; font-weight: 700; letter-spacing: 0.12em; }
 .refusal-what { font-family: var(--mono); font-size: 16px; color: var(--muted); }
 .refusal-time { margin-left: auto; font-family: var(--mono); font-size: 18px; color: var(--text); }
-.refusal-why { font-size: 20px; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+.refusal-why { font-size: 17px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
 
 .label {
   display: flex;
@@ -340,17 +350,17 @@ input[type="range"]:focus-visible { outline: 2px solid var(--accent); }
 
 .console-foot {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 10px 16px 12px;
+  gap: 8px;
+  padding: 8px 16px;
   border-top: 1px solid var(--line-strong);
 }
-.console-foot .endpoint { flex: 1; min-width: 0; }
+.console-foot .foot-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.console-foot .endpoint { font-size: 11px; }
+.console-foot #open-settings { min-height: 34px; font-size: 13px; padding: 0 10px; gap: 6px; }
 .operator-note {
-  flex-basis: 100%;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text);

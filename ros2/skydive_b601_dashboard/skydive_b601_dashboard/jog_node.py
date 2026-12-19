@@ -62,12 +62,20 @@ def quaternion(matrix: np.ndarray) -> tuple[float, float, float, float]:
 # about 7 cm above the table: tilted down, the arm reaches the table.
 WRIST_PITCH_JOINT = "joint4"
 PITCH_DOWN_HINT = "tilt the gripper down (PITCH DOWN) to go lower"
+# Agents stop short of the table, afraid to hit it, and grip too high: at the
+# table, a refusal says how to get the last millimetres, and that it is safe
+TABLE_HINT = (
+    "the table is in the way (safe: the arm never goes into it): try a 5 mm step, "
+    "or close the grip here if the fingertips are at the table"
+)
 
 
 def with_hint(why: str, translation_m) -> str:
     """A refusal with the next thing to try, when there is one."""
     if translation_m[2] < 0 and f"{WRIST_PITCH_JOINT} at the limit" in why:
         return f"{why}: {PITCH_DOWN_HINT}"
+    if translation_m[2] < 0 and "below the floor" in why:
+        return f"{why}: {TABLE_HINT}"
     return why
 
 
@@ -192,7 +200,7 @@ class JogNode(Node):
         if self._collision is not None:
             why = self._collision.check_path([start, *waypoints])
             if why:
-                raise PlanError(why)
+                raise PlanError(with_hint(why, request.translation_m))
         queued_s = (len(self._queue) + len(plan.waypoints)) / self._rate_hz
         if queued_s > MAX_QUEUE_S:
             raise ArmError(f"too many steps queued ({queued_s:.1f} s): wait or stop")

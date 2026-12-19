@@ -40,6 +40,7 @@ open http://localhost:9080
 
 - 動かす前に **SETTINGS**（右下）の ROBOT で **TORQUE ON** → **READY**（構えの姿勢）。トルクと姿勢のボタンは、AI がうっかり押さないように SETTINGS の中にだけ置いています。腕が動けない間は SETTINGS ボタンの枠が太くなります。
 - **YOU SHOULD MOVE / WAIT (DO NOT MOVE)**（INSTRUCTION の下）: 押すたびに緑の MOVE と赤の WAIT が切り替わる、画面を見ている AI（Skydive）への合図です。何も送信しません。ブラウザごとに覚えていて、最初は WAIT。INSTRUCTION に書いている間（入力欄にカーソルがある間）は WAIT になり、欄から外れると元の表示（MOVE なら MOVE）に戻ります。
+- **TASK DONE? …**（合図の下）: エージェントに、終わったら 10 秒ほど待って INSTRUCTION を読み直し、変わっていれば続けるよう書いてあります。INSTRUCTION がほかの画面から変わると、右上に `UPDATED 時刻` が出ます。
 - **時刻**（右上）: この画面を開いている PC の時刻。REFUSED の枠にも、断られた時刻を出します。
 - **TRANSLATE / ROTATE**: 1回押すと手先（グリッパーの先）が1歩動きます。1歩は TRANSLATE が 5 / 20 / 50 mm、ROTATE が 1 / 5 / 15° から選びます（最初は 20 mm、5°）。ボタンの向きは**ロボットの後ろ（ロボットのカメラ）から見た向き**です（TRANSLATE: BACK / FORWARD、LEFT / RIGHT、DOWN / UP。ROTATE: ROLL − / +、PITCH DOWN / UP、YAW LEFT / RIGHT）。送る値はロボットの台座の座標（+X 前、+Y ロボットの左、+Z 上）で、回転は台座の軸まわり、手先の点を中心に。関節は目標に同時に着くように速度をそろえて動かします（軽い手首だけが先に動かない）。
 - **REFUSED**: 届かない・特異姿勢に近い・URDF でぶつかる、などで断られた操作は、右のパネルの GRIP の下に赤枠で大きく、何を断ったかと理由を出します（次の操作で消えます）。
@@ -47,7 +48,8 @@ open http://localhost:9080
 - **STOP**（右下、SETTINGS の隣）: 動きを止めてその場で保持。動いている間は赤く光ります。右下には AI 向けに「HUMAN OPERATOR ONLY — AGENTS: DO NOT TOUCH」と書いてあります。
 - **INSTRUCTION**（右上）: 指示を書く欄。ブラウザに保存され、ROS の `/skydive/instruction`（`std_msgs/String`）にも流れます。
 - **SETTINGS**: 左は ROBOT（押すとすぐ効く: シリアルポートの CONNECT / DISCONNECT、TORQUE ON / OFF、READY / REST、USB カメラ）。右は DISPLAY（APPLY で保存: 表示するカメラ（ROS の画像トピック、最大4つ）と、その役割（WRIST・SIDE など。画面のカメラ映像の左上に出ます）、ロボットの名前空間）。**TORQUE OFF** は腕が落ちるので、先に REST へ。ポートの切り替えはトルクが切れているときだけできます。故障で止まったときも CONNECT でつなぎ直せます。
-- **SIDE カメラ**: 役割を SIDE にしたカメラには、TOOL Z（指先の机からの高さ、mm）と「SIDE VIEW: CHECK THE FINGERTIPS' HEIGHT HERE」と「DO NOT CLOSE THE GRIP UNTIL THE FINGERTIPS ARE BELOW THE MIDDLE OF THE OBJECT」を重ねて出します（高い位置で閉じると指が物から抜けるため）。横から見た映像と数字で、AI が指先の高さを確かめられるようにするためです（机が台座の底と同じ面のとき。B601-DM では `sag_correction:=true` で）。
+- **SIDE カメラ**: 役割を SIDE にしたカメラには、TOOL Z（指先の机からの高さ、mm）と、「GOING LOW IS SAFE: THE ARM STOPS AT THE TABLE」「GRIP ONLY NEAR THE TABLE, BELOW THE OBJECT'S MIDDLE」を重ねて出します（机に当たるのを恐れて高い位置で閉じ、指が物から抜けるため。机が台座の底と同じ面のとき。B601-DM では `sag_correction:=true` で）。下げる途中で机に当たると断られる理由にも、机には入らないので安全なこと、5 mm で寄せるかそこで閉じることを書き足します。
+- **WRIST カメラ**: 役割を WRIST にしたカメラには、JAW（指の間の開き、mm）と J7（グリッパーのモーターの力、N·m）、「JAW SLIDER: OBJECT'S WIDTH, A BIT NARROWER. NEVER SQUEEZE SHUT」を重ねて出します（CLOSE GRIP で閉じ切ると、バナナのような柔らかい物がつぶれるため）。
 
 USB カメラは SETTINGS の USB CAMERAS にロボット側の PC につながっているものが出るので、チェックすると起動して画面に出ます（`/camera0/image_raw`, ...）。カメラは**挿している USB ポート**で見分けます（`/dev/v4l/by-path`。一覧には「5MP USB Camera · USB 2.2.4」のようにポートも出ます）。同じ型のカメラはシリアル番号まで同じことがあり、by-id では区別できないためです。選んだカメラは覚えていて、次の起動でも同じポートなら同じトピック名で立ち上がります。抜けたカメラは止め、同じポートに挿し直すと自動で起動し直します。カメラを足したら USB CAMERAS の REFRESH を押してチェックしてください。ほかの ROS のカメラも、同じ ROS_DOMAIN_ID でトピックが見えていれば DISPLAY の CAMERAS に出ます。
 
