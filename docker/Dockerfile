@@ -36,9 +36,17 @@ ENV SKYDIVE_URDF=/opt/seeed/src/rebotarm_bringup/description/DM/urdf/ReBot_Arm_D
 # This repository: the Python core straight from the source (entrypoint puts it
 # on PYTHONPATH), the ROS packages built with colcon.
 WORKDIR /ws
+# The messages first, in a layer of their own: the only package compiled (C,
+# C++ and the DDS type support, minutes on a Jetson), rebuilt only when they change
+COPY ros2/skydive_b601_interfaces /ws/src/skydive_b601_demo/ros2/skydive_b601_interfaces
+RUN . /opt/ros/jazzy/setup.sh \
+    && colcon build --base-paths src/skydive_b601_demo/ros2 --event-handlers console_direct- \
+        --packages-select skydive_b601_interfaces \
+    && rm -rf build log
 COPY . /ws/src/skydive_b601_demo
 RUN . /opt/ros/jazzy/setup.sh \
     && colcon build --base-paths src/skydive_b601_demo/ros2 --event-handlers console_direct- \
+        --packages-skip skydive_b601_interfaces \
     && rm -rf build log
 ENV SKYDIVE_ARM_CONFIG=/ws/src/skydive_b601_demo/config/b601_dm.yaml
 # The last serial port connected (b601.sh mounts a volume here)
