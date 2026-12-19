@@ -1,0 +1,9 @@
+# Move in joint space to a pose from the arm YAML (e.g. rest). The YAML's
+# pose_stages for the pose move groups of joints one after the other; otherwise
+# every joint arrives together. A joint_command cancels the move.
+string pose
+float64 speed_rad_s   # speed of the joint that moves farthest; 0: the YAML's pose_speed_rad_s
+---
+bool success
+string message
+float64 duration_s

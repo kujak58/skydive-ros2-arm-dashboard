@@ -1,0 +1,19 @@
+# skydive_b601_driver parameters. The launch file sets config, port and mock.
+/**:
+  ros__parameters:
+    frame_id: ""
+    rate_hz: 100.0              # control loop. A cycle must be at most half of feedback_timeout_s
+    command_timeout_s: 0.2      # then the arm holds its last goal (torque stays on)
+    publish_rate_hz: 100.0      # joint_states
+    status_rate_hz: 10.0        # arm_status
+    # enable_torque_on_start is set by the launch file (default false)
+    # On shutdown (Ctrl-C) with torque on, the arm first moves to this YAML
+    # pose, then torque goes off. "" turns torque off at once: the arm FALLS.
+    # A second Ctrl-C skips the move.
+    shutdown_pose: rest
+    shutdown_timeout_s: 20.0
+    # The YAML's force_pos joint that is the gripper ("" for none): gripper_command,
+    # gripper_open / gripper_close, and the URDF finger joints in joint_states
+    gripper_joint: gripper
+    finger_joints: [finger_left, finger_right]   # +opening, -opening (Seeed's URDF)
+    finger_travel_m: 0.0375                       # finger_left when fully open (jaw ~75 mm, measured)

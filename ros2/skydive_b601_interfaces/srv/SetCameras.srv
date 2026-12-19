@@ -1,0 +1,7 @@
+# Run cameras on exactly these devices: start the new ones, stop the others.
+# Kept for the next start.
+string[] devices
+---
+bool success
+string message
+string[] topics    # per device: its image topic (/camera<N>/image_raw, kept per device)

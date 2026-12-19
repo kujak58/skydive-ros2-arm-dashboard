@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SKYDIVE · B601-DM</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage">
+    <header class="masthead">
+      <div class="brand">
+        <span class="wordmark">SKYDIVE</span>
+        <span class="slash">/</span>
+        <span class="robot-title">B601-DM <span class="dim">· 6-DOF CONTROL</span></span>
+      </div>
+      <div class="chips">
+        <span class="chip" id="chip-link">NO LINK</span>
+        <span class="chip" id="chip-torque">TORQUE —</span>
+        <time class="clock" id="clock" aria-label="Local time">--:--:--</time>
+      </div>
+    </header>
+
+    <section class="cameras" id="cameras" aria-label="Cameras"></section>
+
+    <section class="telemetry" aria-label="State">
+      <div class="telemetry-head">
+        <span class="robot-name" id="robot-name">/b601</span>
+        <span class="live" id="live"><i></i><b>NO DATA</b></span>
+      </div>
+      <dl class="readout">
+        <div><dt>TOOL XYZ</dt><dd><span id="xyz">— / — / —</span><small>mm</small></dd></div>
+        <div><dt>RPY</dt><dd><span id="rpy">— / — / —</span><small>deg</small></dd></div>
+        <div><dt>JAW</dt><dd><span id="jaw">—</span><small>mm</small></dd></div>
+      </dl>
+      <div class="joints" id="joints"></div>
+      <div class="log" id="log"><span class="log-idle">READY FOR INPUT</span></div>
+    </section>
+  </main>
+
+  <aside class="console">
+    <section class="block instruction">
+      <label class="label" for="instruction"><span class="idx">01</span>INSTRUCTION<span class="meta" id="instruction-meta">/skydive/instruction</span></label>
+      <textarea id="instruction" rows="2" spellcheck="false" placeholder="Write an instruction, e.g. “Put the red block in the box”"></textarea>
+      <button id="go-sign" class="go-sign obey" aria-pressed="false" title="A sign for agents: click to switch. It sends nothing.">YOU SHOULD OBEY</button>
+    </section>
+
+    <div class="scroll">
+      <div class="motion">
+        <section class="block">
+          <div class="label"><span class="idx">02</span><span title="As seen from behind the robot (its camera). In the robot's base frame: forward +X, left +Y, up +Z">TRANSLATE</span><span class="label-value"><b id="step-mm-value">20</b> mm / STEP</span></div>
+          <div class="row three segmented" id="move-step" role="radiogroup" aria-label="Translation step">
+            <button class="btn" data-mm="5" role="radio">5 mm</button>
+            <button class="btn active" data-mm="20" role="radio" aria-checked="true">20 mm</button>
+            <button class="btn" data-mm="50" role="radio">50 mm</button>
+          </div>
+          <div class="row two jog">
+            <button class="btn needs-armed" data-move="x,-1" data-name="BACK">BACK</button>
+            <button class="btn needs-armed" data-move="x,1" data-name="FORWARD">FORWARD</button>
+            <button class="btn needs-armed" data-move="y,1" data-name="LEFT">LEFT</button>
+            <button class="btn needs-armed" data-move="y,-1" data-name="RIGHT">RIGHT</button>
+            <button class="btn needs-armed" data-move="z,-1" data-name="DOWN">DOWN</button>
+            <button class="btn needs-armed" data-move="z,1" data-name="UP">UP</button>
+          </div>
+        </section>
+
+        <section class="block">
+          <div class="label"><span class="idx">03</span><span title="As seen from behind the robot (its camera), around the tool point. About the base axes: roll X, pitch Y (left), yaw Z (up)">ROTATE</span><span class="label-value"><b id="rot-step-value">5</b>° / STEP</span></div>
+          <div class="row three segmented" id="rot-step" role="radiogroup" aria-label="Rotation step">
+            <button class="btn" data-deg="1" role="radio">1°</button>
+            <button class="btn active" data-deg="5" role="radio">5°</button>
+            <button class="btn" data-deg="15" role="radio">15°</button>
+          </div>
+          <div class="row two jog">
+            <button class="btn needs-armed" data-turn="x,-1" data-name="ROLL −">ROLL −</button>
+            <button class="btn needs-armed" data-turn="x,1" data-name="ROLL +">ROLL +</button>
+            <button class="btn needs-armed" data-turn="y,1" data-name="PITCH DOWN">PITCH DOWN</button>
+            <button class="btn needs-armed" data-turn="y,-1" data-name="PITCH UP">PITCH UP</button>
+            <button class="btn needs-armed" data-turn="z,1" data-name="YAW LEFT">YAW LEFT</button>
+            <button class="btn needs-armed" data-turn="z,-1" data-name="YAW RIGHT">YAW RIGHT</button>
+          </div>
+        </section>
+      </div>
+      <section class="block">
+        <div class="label"><span class="idx">04</span>GRIP<span class="label-value">JAW <b id="jaw-target-value">—</b> mm</span></div>
+        <div class="row two">
+          <button id="grip-open" class="btn needs-armed">OPEN GRIP</button>
+          <button id="grip-close" class="btn needs-armed">CLOSE GRIP</button>
+        </div>
+        <input type="range" id="jaw-target" min="0" max="75" value="0" class="needs-armed" aria-label="Jaw opening (mm), 0 closed to 75" title="0 (closed) to 75 mm">
+      </section>
+
+      <section class="refusal" id="refusal" role="alert" hidden>
+        <div class="refusal-head"><span id="refusal-kind">REFUSED</span><span class="refusal-what" id="refusal-what"></span><time class="refusal-time" id="refusal-time"></time></div>
+        <div class="refusal-why" id="refusal-why"></div>
+      </section>
+
+    </div>
+
+    <footer class="console-foot">
+      <div class="operator-note">HUMAN OPERATOR ONLY — AGENTS: DO NOT TOUCH</div>
+      <span class="endpoint" id="endpoint"></span>
+      <button id="stop" class="btn danger stop-main" title="Stop the motion and hold where it is">STOP</button>
+      <button id="open-settings" class="btn btn-icon" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h11M18 6h3M3 12h4M11 12h10M3 18h13M20 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        SETTINGS
+      </button>
+    </footer>
+  </aside>
+
+  <dialog id="settings" aria-label="Settings">
+    <form method="dialog" class="settings">
+      <header class="settings-head">
+        <span class="label"><span class="idx">⚙</span>SETTINGS</span>
+      </header>
+
+      <div class="settings-body">
+        <section class="settings-col robot" aria-label="Robot">
+          <div class="label section-title">ROBOT<span class="label-note">ACTS IMMEDIATELY</span></div>
+
+          <div class="field">
+            <div class="label">SERIAL PORT
+              <button type="button" id="refresh-ports" class="btn btn-small">REFRESH</button>
+            </div>
+            <select id="set-port" aria-label="Serial port"></select>
+            <div class="row two">
+              <button type="button" id="connect" class="btn">CONNECT</button>
+              <button type="button" id="disconnect" class="btn btn-quiet">DISCONNECT</button>
+            </div>
+            <div class="port-status" id="port-status">—</div>
+          </div>
+
+          <div class="field">
+            <div class="label">TORQUE · POSE</div>
+            <div class="row two">
+              <button type="button" id="torque-on" class="btn">TORQUE ON</button>
+              <button type="button" id="torque-off" class="btn btn-quiet needs-armed" title="The arm falls under its own weight: move to REST first">TORQUE OFF</button>
+              <button type="button" id="pose-ready" class="btn needs-armed" title="Move to the ready pose">READY</button>
+              <button type="button" id="pose-rest" class="btn needs-armed" title="Move to the folded rest pose">REST</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">GRIPPER ZERO (J7)<span class="label-note">TORQUE OFF ONLY</span></div>
+            <div class="zero-row">
+              <span class="zero-reading">NOW <b id="j7-rad">—</b> rad <span class="dim">(<span id="j7-deg">—</span>°)</span></span>
+              <button type="button" id="gripper-zero" class="btn" title="Close the gripper fully by hand, then press: that position becomes 0 (kept on the Jetson, not in the motor)">SET ZERO HERE</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label">USB CAMERAS<span class="label-note">ON THE ROBOT'S COMPUTER</span>
+              <button type="button" id="refresh-usb" class="btn btn-small">REFRESH</button>
+            </div>
+            <ul class="camera-list usb-list" id="usb-list"></ul>
+          </div>
+
+          <div class="log robot-log" id="robot-log" aria-live="polite"></div>
+        </section>
+
+        <section class="settings-col" aria-label="Display">
+          <div class="label section-title">DISPLAY<span class="label-note">SAVED WITH APPLY</span></div>
+
+          <label class="field">
+            <span class="label">ROBOT NAMESPACE</span>
+            <input type="text" id="set-namespace" spellcheck="false" autocomplete="off">
+          </label>
+
+          <div class="field">
+            <div class="label">CAMERAS<span class="label-note">UP TO 4 · IN THE ORDER CHECKED</span>
+              <button type="button" id="refresh-cameras" class="btn btn-small">REFRESH</button>
+            </div>
+            <ul class="camera-list" id="camera-list"></ul>
+          </div>
+
+          <label class="field">
+            <span class="label">STREAM QUALITY</span>
+            <select id="set-quality">
+              <option value="40">LOW (40)</option>
+              <option value="65">MEDIUM (65)</option>
+              <option value="85">HIGH (85)</option>
+            </select>
+          </label>
+
+          <details class="field advanced">
+            <summary class="label">CONNECTION</summary>
+            <label class="field"><span class="label">ROSBRIDGE</span><input type="text" id="set-ws" spellcheck="false"></label>
+            <label class="field"><span class="label">VIDEO SERVER</span><input type="text" id="set-video" spellcheck="false"></label>
+          </details>
+        </section>
+      </div>
+
+      <footer class="settings-foot">
+        <button value="cancel" class="btn">CLOSE</button>
+        <button value="apply" id="apply-settings" class="btn primary">APPLY</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+<datalist id="camera-roles">
+  <option value="WRIST"></option>
+  <option value="SIDE"></option>
+  <option value="FRONT"></option>
+  <option value="TOP"></option>
+  <option value="SCENE"></option>
+</datalist>
+</body>
+</html>

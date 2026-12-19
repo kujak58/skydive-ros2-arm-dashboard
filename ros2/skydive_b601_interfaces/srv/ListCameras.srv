@@ -1,0 +1,8 @@
+# The video devices of the computer the cameras are plugged into, and the
+# cameras started on them (camera_manager).
+---
+string[] devices   # /dev/v4l/by-id/...-video-index0 first, then /dev/video* without one;
+                   # then started cameras whose device is gone
+string[] labels    # readable names (from by-id), "" when unknown
+string[] topics    # the image topic of a started camera (sensor_msgs/Image), "" otherwise
+string[] states    # "" (not started), "running", or "failed: <why>"

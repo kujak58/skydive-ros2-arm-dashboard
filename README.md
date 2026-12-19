@@ -1,0 +1,138 @@
+# skydive_b601_demo
+
+Seeed reBot Arm B601-DM（標準グリッパー付き）を、ブラウザのダッシュボード（SKYDIVE）から操作します。
+ロボット側は Jetson の Docker で動き、Mac からはブラウザで開くだけです。
+
+## 使い方
+
+PC（このリポジトリがある方）から ssh で Jetson に送って、Docker で起動します。Jetson に要るのは Docker だけです。
+
+```sh
+# 1. Jetson に送って Docker イメージを作る（初回は 10 分ほど）
+scripts/b601.sh my-jetson build
+
+# 2. 起動
+scripts/b601.sh my-jetson up
+
+# 3. Mac のブラウザで開く（LAN でも Tailscale でも）
+open http://my-jetson:9080
+```
+
+初回はダッシュボードの **SETTINGS** → SERIAL PORT でアームの USB-CAN（`by-id/usb-HDSC_CDC_Device_...`）を選んで **CONNECT**。選んだポートは覚えていて、次からは起動するとつながります。
+
+ダッシュボードのページも、カメラ配信も、Jetson のコンテナが出しています。Mac 側に入れるものはなく、ブラウザで開くだけです。アドレスは Jetson のホスト名か IP（LAN なら `http://<Jetson の IP>:9080`、Tailscale なら Tailscale の名前か `100.x.y.z`）。
+
+止めるときは `scripts/b601.sh my-jetson down`（腕を REST に戻してからトルクを切ります）。
+
+`build` は Seeed の URDF を、スクリプトを動かした PC で GitHub から取ってきて一緒に送ります（Jetson のネットワークから GitHub に届かなくても大丈夫）。Jetson で直接 `scripts/b601.sh local build` するときは、Jetson から GitHub に届く必要があります。届かないときは PC から `build` するか、PC の `third_party/seeed` を Jetson のリポジトリにコピーしてください。
+
+実機なしで試すときは、腕とカメラをシミュレーションにします:
+
+```sh
+scripts/b601.sh local build
+scripts/b601.sh local up mock:=true sim_cameras:=true
+open http://localhost:9080
+```
+
+## ダッシュボード
+
+![](docs/dashboard.png)
+
+- 動かす前に **SETTINGS**（右下）の ROBOT で **TORQUE ON** → **READY**（構えの姿勢）。トルクと姿勢のボタンは、AI がうっかり押さないように SETTINGS の中にだけ置いています。腕が動けない間は SETTINGS ボタンの枠が太くなります。
+- **YOU SHOULD MOVE / OBEY**（INSTRUCTION の下）: 押すたびに緑の MOVE と赤の OBEY が切り替わる、画面を見ている AI（Skydive）への合図です。何も送信しません。ブラウザごとに覚えていて、最初は WAIT。
+- **時刻**（右上）: この画面を開いている PC の時刻。REFUSED の枠にも、断られた時刻を出します。
+- **TRANSLATE / ROTATE**: 1回押すと手先（グリッパーの先）が1歩動きます。1歩は TRANSLATE が 5 / 20 / 50 mm、ROTATE が 1 / 5 / 15° から選びます（最初は 20 mm、5°）。ボタンの向きは**ロボットの後ろ（ロボットのカメラ）から見た向き**です（TRANSLATE: BACK / FORWARD、LEFT / RIGHT、DOWN / UP。ROTATE: ROLL − / +、PITCH DOWN / UP、YAW LEFT / RIGHT）。送る値はロボットの台座の座標（+X 前、+Y ロボットの左、+Z 上）で、回転は台座の軸まわり、手先の点を中心に。関節は目標に同時に着くように速度をそろえて動かします（軽い手首だけが先に動かない）。
+- **REFUSED**: 届かない・特異姿勢に近い・URDF でぶつかる、などで断られた操作は、右のパネルの GRIP の下に赤枠で大きく、何を断ったかと理由を出します（次の操作で消えます）。
+- **GRIP**: 開く / 閉じる、スライダーで開き幅。物をつかむと弱い力で止まります。
+- **STOP**（右下、SETTINGS の隣）: 動きを止めてその場で保持。動いている間は赤く光ります。右下には AI 向けに「HUMAN OPERATOR ONLY — AGENTS: DO NOT TOUCH」と書いてあります。
+- **INSTRUCTION**（右上）: 指示を書く欄。ブラウザに保存され、ROS の `/skydive/instruction`（`std_msgs/String`）にも流れます。
+- **SETTINGS**: 左は ROBOT（押すとすぐ効く: シリアルポートの CONNECT / DISCONNECT、TORQUE ON / OFF、READY / REST、USB カメラ）。右は DISPLAY（APPLY で保存: 表示するカメラ（ROS の画像トピック、最大4つ）と、その役割（WRIST・SIDE など。画面のカメラ映像の左上に出ます）、ロボットの名前空間）。**TORQUE OFF** は腕が落ちるので、先に REST へ。ポートの切り替えはトルクが切れているときだけできます。故障で止まったときも CONNECT でつなぎ直せます。
+
+USB カメラは SETTINGS の USB CAMERAS にロボット側の PC につながっているものが出るので、チェックすると起動して画面に出ます（`/camera0/image_raw`, ...）。選んだカメラは覚えていて、次の起動でも同じトピック名で立ち上がります。ほかの ROS のカメラも、同じ ROS_DOMAIN_ID でトピックが見えていれば DISPLAY の CAMERAS に出ます。
+
+> rosbridge には認証がありません。つながる人は誰でも腕を動かせます。Tailscale だけにしたいときは `up address:=<Tailscale の IP>`。
+
+## WSL で動かすとき
+
+WSL の Ubuntu にこのリポジトリを clone して、`local` で同じように動かします。USB-CAN は Windows 側で [usbipd-win](https://github.com/dorssel/usbipd-win) を使って WSL に渡します（`usbipd bind --busid <ID>`、`usbipd attach --wsl --busid <ID>`）。Mac からは WSL の中で Tailscale を動かすのが簡単です。
+
+## 詳しいこと
+
+<details><summary>scripts/b601.sh のコマンド</summary>
+
+`scripts/b601.sh <local|ssh のホスト> <コマンド>`。ssh のホストには `~/skydive_b601_demo` にコピーしてから動かします。
+
+| コマンド | 内容 |
+| --- | --- |
+| `build` | イメージ `skydive-b601:jazzy` を作る。ソースを変えたら毎回（依存の層はキャッシュされる） |
+| `up [launch の引数]` | コンテナ `skydive-b601` を裏で起動。`port:=...` でポートを指定（なければ前回のポート） |
+| `down` | 止める（REST に戻してからトルクオフ） |
+| `urls` | ダッシュボードのアドレス（`up` のときにも出ます） |
+| `logs` / `shell` / `exec CMD` | ログ、シェル、コマンド（`exec ros2 topic list` など） |
+| `test` | テスト |
+| `ports` | シリアルのアダプター一覧（SETTINGS にも出ます） |
+
+launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
+
+</details>
+
+<details><summary>ROS 2 の API（名前空間 /b601）</summary>
+
+| 名前 | 型 | 内容 |
+| --- | --- | --- |
+| `joint_states` | `sensor_msgs/JointState` | joint1〜6、gripper（rad）、URDF の指 finger_left / right（m） |
+| `joint_command`（入力） | `sensor_msgs/JointState` | rad。名前つきなら一部の関節だけ |
+| `gripper_command`（入力） | `std_msgs/Float64` | 開き 0（閉）〜 1（全開） |
+| `arm_status` | `skydive_b601_interfaces/ArmStatus` | 接続（ポート）、トルク、故障、警告など |
+| `tool_pose` | `geometry_msgs/PoseStamped` | 手先（end_link）の位置と向き（base_link） |
+| `jog_active` | `std_msgs/Bool` | 1歩の動きの最中 |
+| `list_ports` | `skydive_b601_interfaces/ListPorts` | シリアルのアダプター、使用中と前回のポート |
+| `connect` / `disconnect` | `skydive_b601_interfaces/Connect` / `std_srvs/Trigger` | ポートを開く（切り替え、故障からの復帰も）/ 閉じる。トルクオン中は断る |
+| `enable_torque` / `disable_torque` | `std_srvs/Trigger` | トルクオン（その場で保持）/ オフ（腕が落ちる） |
+| `move_to_pose` | `skydive_b601_interfaces/MoveToPose` | YAML の姿勢（`rest`、`ready`）へ |
+| `jog` | `skydive_b601_interfaces/Jog` | 手先を1歩（m、回転ベクトル rad） |
+| `jog_stop` | `std_srvs/Trigger` | 1歩の残りを捨てて保持 |
+| `gripper_open` / `gripper_close` | `std_srvs/Trigger` | グリッパーを全開 / 閉じる |
+| `gripper_set_zero` | `std_srvs/Trigger` | トルクオフのときだけ: グリッパーの今の位置を 0 にする（`offsets.json` に残す。モーターには書かない） |
+| `/skydive/list_cameras` | `skydive_b601_interfaces/ListCameras` | ロボット側の PC のビデオデバイスと、起動中のカメラ |
+| `/skydive/set_cameras` | `skydive_b601_interfaces/SetCameras` | このデバイスのカメラだけを動かす（ほかは止める）。次の起動にも残る |
+
+</details>
+
+<details><summary>安全の仕組み</summary>
+
+- 範囲外の指令は切り詰めずにはじきます。指令が 0.2 s 来ないと最後の目標を保持します。
+- 返事が来ない、モーターの故障、温度（100 °C）、可動範囲から外れた、のどれかで全関節のトルクを切って止まったままにします（SETTINGS で CONNECT し直すまで）。
+- 1歩の動きは、途中のどこかが届かないか、関節が速度の上限（`max_velocity_rad_s`）を超えるなら、まったく動かずに断ります。
+- **自己干渉**: URDF の衝突形状（Seeed のメッシュ）で、リンク同士がぶつかる動き、どこかのリンクが床（台座の底 = z 0、`config/b601_dm.yaml` の `floor_z_m`）より下に入る動きは断ります（`link2 would hit link5`、`finger_left_link would go below the floor`）。ジョグは動き出す前に、`joint_command` はドライバーが受け取ったときに、モーターが実際に動く道筋（各関節が自分の速度上限で目標へ）を 0.01 rad ごとに調べます。READY / REST への移動はその場では調べません（YAML の段階を、手首が下を向いた姿勢などから URDF で試して決めています）。つながったリンクどうしと、REST で触れている組は調べません。余裕（マージン）はなく、URDF の形状が触れるかどうかだけ。ケーブルや机の上の物、人は見えていません。
+- **REST への戻り方**（`config/b601_dm.yaml` の `pose_stages`）: ① 台座を正面に戻し、肩とひじを READY くらいまで（J2 −0.6, J3 −1.0） → ② 手首をまっすぐ → ③ たたむ → ④ グリッパーを閉じる（弱い力で）。手首がもともとまっすぐなら ① は飛ばします。READY はグリッパーに触れません（つかんだ物を落とさない）。手首が下を向いたまま肩とひじからたたむと、手首が link2 に当たるためです。
+- ROS の通信はホストの中だけ（`ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`）。ほかの PC からは rosbridge 経由だけです。
+
+</details>
+
+<details><summary>実機で最初に確かめること（グリッパー）</summary>
+
+腕の値は以前のドライバーと同じですが、グリッパーはまだ実機で動かしていません。
+
+1. CONNECT して（トルクは入らない）、SETTINGS の GRIPPER ZERO (J7) を見る。グリッパーを手で全部閉じたときに 0 付近か。
+2. ずれていたら（例: −0.55 rad）、REST → TORQUE OFF のまま、手で全部閉じて **SET ZERO HERE**。そこが J7 の 0 になります。モーターには書かず、そのときのモーターの角度を Jetson の `/var/lib/skydive/offsets.json`（Docker ボリューム `skydive-b601-state`）にずれ（`offset_rad`）として残し、以後の読み書きで差し引きます。Damiao の 0 点設定は、パラメータ保存（0xAA）を送っても電源を切ると戻ったためです。電源を入れ直しても、コンテナを作り直しても残ります（Seeed のソフトなど、ほかのソフトには効きません）。やり直すときは、もう一度閉じて SET ZERO HERE を押すだけです。
+3. 手で開くと J7 が正に増えるか。使うのは 4.7 rad まで（`config/b601_dm.yaml` の `upper_rad`）で、そのとき JAW 約 75 mm（`finger_travel_m` 0.0375 × 2）。
+4. TORQUE ON のあと、JAW のスライダーで少しずつ。速さとつかむ力（`force_ratio` 0.1）を見る。
+
+</details>
+
+<details><summary>開発</summary>
+
+```sh
+uv sync && uv run pytest -q                                   # ドライバー本体と運動学
+scripts/b601.sh local build && scripts/b601.sh local test     # ROS ノードも含めて
+uvx ruff format skydive_b601 tests scripts ros2 && uvx ruff check skydive_b601 tests scripts ros2
+```
+
+- `skydive_b601/`: ドライバー本体（ROS なし。作者の以前の B601 ドライバー（未公開）に、グリッパーと numpy の運動学を足したもの）
+- `ros2/`: ドライバー、メッセージ、ダッシュボード（ページ、1歩の動き、シミュレーションのカメラ）、起動
+- `config/b601_dm.yaml`: ID、可動範囲、速度、姿勢
+
+出典: グリッパーの ID・モード（FORCE_POS）・電流の割合・可動範囲は Seeed の [lerobot-robot-seeed-b601](https://github.com/Seeed-Projects/lerobot-robot-seeed-b601)（MIT）と [reBotArmController_ROS2](https://github.com/Seeed-Projects/reBotArmController_ROS2) の値。腕の URDF は reBotArmController_ROS2 のもので、ライセンスの表記がないので git には入れず、`scripts/b601.sh build` が `third_party/seeed`（git の対象外）に取ってきます（見た目のメッシュは使わないので取らず、衝突用の `meshes/collision` だけ取ります。約 21 MB）。
+
+</details>

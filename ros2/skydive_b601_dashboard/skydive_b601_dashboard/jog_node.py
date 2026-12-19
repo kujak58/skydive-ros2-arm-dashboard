@@ -1,0 +1,238 @@
+"""Cartesian jog of the arm's tool for the dashboard: one step per request.
+
+A step is planned whole (``skydive_b601.kinematics``), then streamed to the
+driver's ``joint_command`` at ``rate_hz``. It starts from the driver's held
+goal (``joint_goal``), not the measured pose, so repeated steps do not sink
+under gravity; a step asked for while one is moving starts where that one ends.
+
+Topics (relative: run it in the driver's namespace):
+  joint_goal, joint_states, arm_status   in, from the driver
+  joint_command   sensor_msgs/JointState   out: the arm joints, while moving
+  tool_pose       geometry_msgs/PoseStamped  the tool in the base frame, measured
+  jog_active      std_msgs/Bool (latched)  a step is being streamed
+Services:
+  jog       skydive_b601_interfaces/Jog
+  jog_stop  std_srvs/Trigger   drop the steps left: the arm holds where it is
+"""
+
+from __future__ import annotations
+
+import signal
+import sys
+from math import isfinite
+
+import numpy as np
+import rclpy
+from geometry_msgs.msg import PoseStamped
+from rclpy.executors import ExternalShutdownException
+from rclpy.node import Node
+from rclpy.qos import QoSDurabilityPolicy, QoSProfile
+from rclpy.signals import SignalHandlerOptions
+from sensor_msgs.msg import JointState
+from skydive_b601_interfaces.msg import ArmStatus
+from skydive_b601_interfaces.srv import Jog
+from std_msgs.msg import Bool
+from std_srvs.srv import Trigger
+
+from skydive_b601 import ArmConfig, ArmError
+from skydive_b601.collision import CollisionModel, has_collision_shapes
+from skydive_b601.kinematics import Chain, PlanError, rotation_vector
+
+# A step longer than this (queued steps included) is refused: a stuck button
+# must not leave the arm moving for long.
+MAX_QUEUE_S = 6.0
+
+
+def quaternion(matrix: np.ndarray) -> tuple[float, float, float, float]:
+    """x, y, z, w of a rotation matrix."""
+    angle_axis = rotation_vector(matrix)
+    angle = float(np.linalg.norm(angle_axis))
+    if angle < 1e-12:
+        return 0.0, 0.0, 0.0, 1.0
+    x, y, z = angle_axis / angle * np.sin(angle / 2)
+    return float(x), float(y), float(z), float(np.cos(angle / 2))
+
+
+class JogNode(Node):
+    def __init__(self, **kwargs):
+        super().__init__("skydive_b601_jog", **kwargs)
+        p = {
+            name: self.declare_parameter(name, value).value
+            for name, value in {
+                "config": "",
+                "urdf": "",
+                "base_frame": "base_link",
+                "tool_frame": "end_link",
+                "rate_hz": 50.0,
+                "linear_speed_m_s": 0.05,
+                "angular_speed_rad_s": 0.5,
+                "pose_rate_hz": 20.0,
+            }.items()
+        }
+        if not p["config"] or not p["urdf"]:
+            raise ArmError("parameters 'config' (arm YAML) and 'urdf' are needed")
+        config = ArmConfig.load(p["config"])
+        self._chain = Chain.from_urdf(p["urdf"], config, p["base_frame"], p["tool_frame"])
+        self._collision = None
+        if has_collision_shapes(p["urdf"]):
+            self._collision = CollisionModel.from_urdf(
+                p["urdf"], config, p["base_frame"], p["tool_frame"]
+            )
+        else:
+            self.get_logger().warning("no self-collision check: the URDF has no <collision>")
+        self._base_frame = p["base_frame"]
+        self._rate_hz = p["rate_hz"]
+        self._linear = p["linear_speed_m_s"]
+        self._angular = p["angular_speed_rad_s"]
+
+        self._goal: np.ndarray | None = None  # the driver's held goal, chain order
+        self._measured: np.ndarray | None = None
+        self._status: ArmStatus | None = None
+        self._queue: list[np.ndarray] = []  # waypoints still to send
+
+        latched = QoSProfile(depth=1, durability=QoSDurabilityPolicy.TRANSIENT_LOCAL)
+        self._command = self.create_publisher(JointState, "joint_command", 10)
+        self._pose = self.create_publisher(PoseStamped, "tool_pose", 10)
+        self._active = self.create_publisher(Bool, "jog_active", latched)
+        self.create_subscription(JointState, "joint_goal", self._on_goal, 10)
+        self.create_subscription(JointState, "joint_states", self._on_states, 10)
+        self.create_subscription(ArmStatus, "arm_status", self._on_status, latched)
+        self.create_service(Jog, "jog", self._on_jog)
+        self.create_service(Trigger, "jog_stop", self._on_stop)
+        self.create_timer(1.0 / self._rate_hz, self._tick)
+        self.create_timer(1.0 / p["pose_rate_hz"], self._publish_pose)
+        self._active.publish(Bool(data=False))
+        self.get_logger().info(
+            f"jog of {p['tool_frame']} in {p['base_frame']}: joints {list(self._chain.names)}"
+        )
+
+    # Inputs
+
+    def _vector(self, msg: JointState) -> np.ndarray | None:
+        positions = dict(zip(msg.name, msg.position, strict=False))
+        try:
+            return self._chain.vector(positions)
+        except KeyError:
+            return None
+
+    def _on_goal(self, msg: JointState) -> None:
+        self._goal = self._vector(msg)
+
+    def _on_states(self, msg: JointState) -> None:
+        self._measured = self._vector(msg)
+
+    def _on_status(self, msg: ArmStatus) -> None:
+        self._status = msg
+        if not msg.armed:
+            self._goal = None
+        if self._queue and (not msg.armed or msg.faulted or msg.pose):
+            # Torque off, a fault, or a pose move took over: stop streaming
+            self._clear("stopped: " + ("pose move" if msg.pose else "torque off"))
+
+    # Services
+
+    def _on_jog(self, request: Jog.Request, response: Jog.Response):
+        try:
+            response.duration_s = self._plan(request)
+        except (PlanError, ArmError) as exc:
+            response.success = False
+            response.message = str(exc)
+        else:
+            response.success = True
+            response.message = f"moving ({response.duration_s:.1f} s)"
+        return response
+
+    def _plan(self, request: Jog.Request) -> float:
+        s = self._status
+        if s is None or not s.running:
+            raise ArmError("no driver (arm_status)")
+        if s.faulted:
+            raise ArmError(f"fault: {s.error}")
+        if not s.armed or self._goal is None:
+            raise ArmError("torque is off: turn it on first")
+        if s.pose:
+            raise ArmError(f"moving to {s.pose}: wait for it")
+        values = [*request.translation_m, *request.rotation_rad]
+        if not all(isfinite(v) for v in values):
+            raise PlanError("translation and rotation must be finite")
+        start = self._queue[-1] if self._queue else self._goal
+        plan = self._chain.plan_jog(
+            start, request.translation_m, request.rotation_rad, self._linear, self._angular,
+            self._rate_hz,
+        )  # fmt: skip
+        if self._collision is not None:
+            why = self._collision.check_path([start, *plan.waypoints])
+            if why:
+                raise PlanError(why)
+        queued_s = (len(self._queue) + len(plan.waypoints)) / self._rate_hz
+        if queued_s > MAX_QUEUE_S:
+            raise ArmError(f"too many steps queued ({queued_s:.1f} s): wait or stop")
+        self._queue.extend(plan.waypoints)
+        self._active.publish(Bool(data=True))
+        return plan.duration_s
+
+    def _on_stop(self, _request, response: Trigger.Response):
+        self._clear("stopped")
+        response.success = True
+        response.message = "stopped: holding"
+        return response
+
+    def _clear(self, why: str) -> None:
+        if self._queue:
+            self.get_logger().info(f"jog {why}")
+        self._queue = []
+        self._active.publish(Bool(data=False))
+
+    # Output
+
+    def _tick(self) -> None:
+        if not self._queue:
+            return
+        q = self._queue.pop(0)
+        msg = JointState()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.name = list(self._chain.names)
+        msg.position = [float(v) for v in q]
+        self._command.publish(msg)
+        if not self._queue:
+            self._active.publish(Bool(data=False))
+
+    def _publish_pose(self) -> None:
+        if self._measured is None:
+            return
+        pose = self._chain.forward(self._measured)
+        msg = PoseStamped()
+        msg.header.stamp = self.get_clock().now().to_msg()
+        msg.header.frame_id = self._base_frame
+        x, y, z = (float(v) for v in pose[:3, 3])
+        msg.pose.position.x, msg.pose.position.y, msg.pose.position.z = x, y, z
+        o = msg.pose.orientation
+        o.x, o.y, o.z, o.w = quaternion(pose[:3, :3])
+        self._pose.publish(msg)
+
+
+def _interrupt(_signum, _frame) -> None:
+    raise KeyboardInterrupt
+
+
+def main(args=None) -> None:
+    rclpy.init(args=args, signal_handler_options=SignalHandlerOptions.NO)
+    signal.signal(signal.SIGINT, _interrupt)
+    signal.signal(signal.SIGTERM, _interrupt)
+    node = None
+    try:
+        node = JogNode()
+        rclpy.spin(node)
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass
+    except ArmError as exc:
+        print(f"skydive_b601_jog: {exc}", file=sys.stderr)
+        sys.exit(1)
+    finally:
+        if node is not None:
+            node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == "__main__":
+    main()

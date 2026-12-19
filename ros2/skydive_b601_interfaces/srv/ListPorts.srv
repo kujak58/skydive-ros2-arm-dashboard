@@ -1,0 +1,5 @@
+# The serial adapters the arm could be on, and the one in use.
+---
+string[] ports   # /dev/serial/by-id/... first, then /dev/ttyACM*, /dev/ttyUSB* without one
+string current   # "" while not connected
+string saved     # the port used last time (connected at start), "" if none

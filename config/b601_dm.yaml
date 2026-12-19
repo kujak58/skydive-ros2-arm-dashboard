@@ -1,0 +1,86 @@
+# Seeed reBot Arm B601-DM (Damiao motors) with its stock gripper.
+# Load with skydive_b601.ArmConfig.load().
+#
+# Joint names and coordinates of the arm are the URDF's (ReBot_Arm_DM.urdf,
+# joint1..6). Zero is the folded resting pose where Seeed's calibration sets
+# the motor zeros. Motor angle = direction * joint position + offset_rad.
+#
+# NOT YET CHECKED ON HARDWARE: directions, the gripper's travel, speeds and
+# thresholds. The arm values come from an earlier driver, where the arm was
+# read and moved on the Jetson.
+
+name: b601-dm
+backend: damiao
+interface: dm_serial      # dm_serial: Damiao USB-CAN bridge (/dev/ttyACM*). socketcan: can0
+port: null                # depends on the computer: give it at run time (--port)
+baud: 921600              # dm_serial only: the bridge's serial baud rate
+
+# Safety (any of these trips a fault: torque off on every joint, latched)
+feedback_timeout_s: 0.1   # a motor's feedback older than this
+limit_margin_rad: 0.1     # measured position beyond the limits by more than this (torque on)
+temperature_warn_c: 80    # reported in warnings
+temperature_limit_c: 100  # fault (Seeed's LeRobot plugin stops at 100 C)
+
+pose_speed_rad_s: 0.5     # move_to_pose: speed of the joint that moves farthest
+
+# Self-collision (with the URDF): commands that would make two links touch,
+# or a link go below the floor, are refused. floor_z_m: the surface the base
+# stands on (the bottom of Seeed's base_link is z 0); null: no floor.
+floor_z_m: 0.0
+
+# IDs and models from Seeed's B601-DM configuration. Limits: Seeed's LeRobot
+# soft limits, narrowed to the URDF's where it is tighter (joint3).
+# max_velocity_rad_s is sent with every goal (Damiao speed limit).
+joints:
+  - {name: joint1, motor_id: 0x01, feedback_id: 0x11, model: 4340P,
+     lower_rad: -2.5307, upper_rad: 2.5307, max_velocity_rad_s: 2.0}
+  - {name: joint2, motor_id: 0x02, feedback_id: 0x12, model: 4340P,
+     lower_rad: -2.9671, upper_rad: 0.0, max_velocity_rad_s: 2.0}
+  - {name: joint3, motor_id: 0x03, feedback_id: 0x13, model: 4340P,
+     lower_rad: -3.14, upper_rad: 0.0, max_velocity_rad_s: 2.0}
+  - {name: joint4, motor_id: 0x04, feedback_id: 0x14, model: "4310",
+     lower_rad: -1.3963, upper_rad: 1.5708, max_velocity_rad_s: 3.0}
+  - {name: joint5, motor_id: 0x05, feedback_id: 0x15, model: "4310",
+     lower_rad: -1.5708, upper_rad: 1.5708, max_velocity_rad_s: 3.0}
+  - {name: joint6, motor_id: 0x06, feedback_id: 0x16, model: "4310",
+     lower_rad: -2.2689, upper_rad: 2.2689, max_velocity_rad_s: 3.0}
+  # The stock gripper. Position = how far its motor has turned from closed
+  # (rad, 0 closed): the motor turns negative to open (direction -1). Seeed's
+  # calibration sets the motor zero with the gripper closed. Travel: Seeed's
+  # LeRobot plugin allows 270 deg (4.71 rad), its ROS driver 5.0 rad; 4.7 here.
+  # On ours (zero set closed, 2026-12-18) it can turn to about 6.0 rad; at 4.7
+  # the jaw is about 75 mm open (finger_travel_m in arm.params.yaml).
+  # force_pos: Damiao FORCE_POS with a current limit of force_ratio (Seeed's
+  # 0.1), so closing on an object squeezes it gently instead of stalling at
+  # full current. Poses may leave it out: it then keeps its goal.
+  - {name: gripper, motor_id: 0x07, feedback_id: 0x17, model: "4310",
+     lower_rad: 0.0, upper_rad: 4.7, max_velocity_rad_s: 2.5, direction: -1,
+     control: force_pos, force_ratio: 0.1}
+
+# Moves to a pose in stages, one after the other (move_to_pose, the driver's
+# shutdown). A list: those joints go to the pose's values (every joint of the
+# pose in exactly one list). A map {joint: rad}: a waypoint on the way, to
+# make room for the next list; skipped when that list's joints are already
+# within 0.05 rad of the pose.
+# To rest: (1) the base turns home and the shoulder and elbow go to about
+# READY; (2) the wrist straightens; (3) the arm folds; (4) the gripper closes
+# (gently: force_ratio; at its own max_velocity_rad_s, not the pose speed).
+# (1) is skipped when the wrist is already straight. Folding with the wrist bent down drives it into
+# link2 (URDF self-collision: every one of 104 such poses tried); with these
+# stages none of 400 random poses with the wrist bent down touched.
+# pose_stage_pause_s: the hold between two stages, for the joints to catch up.
+pose_stages:
+  rest:
+    - {joint1: 0.0, joint2: -0.6, joint3: -1.0}
+    - [joint4, joint5, joint6]
+    - [joint1, joint2, joint3]
+    - [gripper]
+pose_stage_pause_s: 1.0
+poses:
+  # READY leaves the gripper out: moving there never opens or drops what it holds.
+  # REST closes it last (pose_stages).
+  rest: {joint1: 0.0, joint2: 0.0, joint3: 0.0, joint4: 0.0, joint5: 0.0, joint6: 0.0, gripper: 0.0}
+  # Start of teleoperation: end_link about 0.38 m forward and 0.41 m up in
+  # the URDF, well away from the folded (near-singular) rest pose. Computed
+  # from the URDF only: check the clearance on the hardware first.
+  ready: {joint1: 0.0, joint2: -1.0, joint3: -1.0, joint4: 0.0, joint5: 0.0, joint6: 0.0}

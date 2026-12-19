@@ -1,0 +1,43 @@
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "skydive-b601"
+version = "0.1.0"
+description = "Seeed reBot Arm B601-DM with its stock gripper: ROS-free driver core for the Skydive dashboard"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "PyYAML>=6,<7",
+    "numpy>=1.24",  # kinematics (the jog); apt's python3-numpy in the Docker image
+]
+
+[project.optional-dependencies]
+# Damiao motors (B601-DM) through motorbridge. Optional so that tests and the
+# mock run without the native library.
+damiao = ["motorbridge>=0.6.1,<0.7"]
+# Self-collision with the URDF's collision shapes (collision.py)
+collision = ["python-fcl>=0.7,<0.8"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8,<10",
+    "python-fcl>=0.7,<0.8",
+]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.build-backend]
+module-name = "skydive_b601"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

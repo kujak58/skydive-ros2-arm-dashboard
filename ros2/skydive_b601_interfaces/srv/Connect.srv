@@ -1,0 +1,6 @@
+# Open the arm's bus on a serial port, closing the one in use first (also how
+# to recover after a fault). Refused while torque is on. Moves nothing.
+string port   # e.g. /dev/serial/by-id/usb-HDSC_CDC_Device_...-if00; "" = the last one used
+---
+bool success
+string message
