@@ -222,6 +222,11 @@ class Chain:
             out.append((j.child, t))
         return out
 
+    def joint_axes(self) -> list[tuple[str, np.ndarray]]:
+        """Each movable joint, in chain order: its child link and its axis in
+        that link's frame."""
+        return [(j.child, j.axis) for j in self._joints if j.axis is not None]
+
     def forward(self, q: np.ndarray) -> np.ndarray:
         """4x4 pose of the tool in the base frame."""
         return self.frames(q)[-1][1]

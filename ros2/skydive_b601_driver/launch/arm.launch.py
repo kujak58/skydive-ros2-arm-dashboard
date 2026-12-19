@@ -28,6 +28,9 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument(
             "urdf", default_value="", description="URDF for the self-collision check ('' = none)"
         ),
+        DeclareLaunchArgument(
+            "sag_correction", default_value="false", description="check where the arm sags to"
+        ),
         DeclareLaunchArgument("enable_torque_on_start", default_value="false"),
         DeclareLaunchArgument(
             "mock_start_pose", default_value="", description="mock only: start in this YAML pose"
@@ -60,6 +63,7 @@ def generate_launch_description() -> LaunchDescription:
                 "offsets_file": LaunchConfiguration("offsets_file"),
                 "mock": LaunchConfiguration("mock"),
                 "urdf": LaunchConfiguration("urdf"),
+                "sag_correction": LaunchConfiguration("sag_correction"),
                 "mock_start_pose": LaunchConfiguration("mock_start_pose"),
                 "enable_torque_on_start": LaunchConfiguration("enable_torque_on_start"),
             },

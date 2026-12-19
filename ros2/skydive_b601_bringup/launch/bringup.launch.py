@@ -63,7 +63,11 @@ def _jog_and_sim(context):
     if not urdf:
         print("[bringup] no urdf: no jog and no simulated cameras")
         return []
-    params = {"config": LaunchConfiguration("arm_config"), "urdf": urdf}
+    params = {
+        "config": LaunchConfiguration("arm_config"),
+        "urdf": urdf,
+        "sag_correction": LaunchConfiguration("sag_correction"),
+    }
     namespace = LaunchConfiguration("namespace").perform(context)
     return [
         Node(
@@ -97,6 +101,12 @@ def generate_launch_description() -> LaunchDescription:
             "urdf",
             default_value=EnvironmentVariable("SKYDIVE_URDF", default_value=""),
             description="Seeed's ReBot_Arm_DM.urdf; empty: no robot_state_publisher",
+        ),
+        DeclareLaunchArgument(
+            "sag_correction",
+            default_value="false",
+            description="B601-DM (recommended there): plan, show and check the tool where the "
+            "arm sags to under its weight (skydive_b601.sag)",
         ),
         DeclareLaunchArgument(
             "port",
@@ -152,6 +162,7 @@ def generate_launch_description() -> LaunchDescription:
                     "offsets_file": arg("offsets_file"),
                     "mock": arg("mock"),
                     "urdf": arg("urdf"),
+                    "sag_correction": arg("sag_correction"),
                     "namespace": arg("namespace"),
                     "mock_start_pose": arg("mock_start_pose"),
                     "enable_torque_on_start": arg("enable_torque_on_start"),

@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 import rclpy
 from geometry_msgs.msg import PoseStamped
@@ -184,3 +185,36 @@ def test_a_wrist_limit_on_the_way_down_says_to_tilt_down():
     assert with_hint(why, [0.02, 0, 0]) == why  # not going down
     other = "out of reach on the way (4 mm, 1 deg off): joint2 at the limit"
     assert with_hint(other, [0, 0, -0.02]) == other
+
+
+def test_sag_correction_shows_and_plans_where_the_arm_sags_to():
+    from skydive_b601_interfaces.msg import ArmStatus
+
+    from skydive_b601 import ArmConfig
+
+    rclpy.init()
+    jog = None
+    try:
+        jog = JogNode(
+            parameter_overrides=[
+                Parameter("config", value=CONFIG),
+                Parameter("urdf", value=URDF),
+                Parameter("sag_correction", value=True),
+            ]
+        )
+        chain = jog._chain
+        ready = chain.vector(ArmConfig.load(CONFIG).poses["ready"])
+        # READY: the fingertips 37 cm up, as measured (41.4 in the URDF)
+        assert chain.forward(jog._actual(ready))[2, 3] == pytest.approx(0.370, abs=0.005)
+        jog._status = ArmStatus(running=True, armed=True)
+        jog._goal = ready
+        jog._plan(Jog.Request(translation_m=[0.0, 0.0, -0.02], rotation_rad=[0.0, 0.0, 0.0]))
+        start = chain.forward(jog._actual(ready))[:3, 3]
+        end = chain.forward(jog._actual(jog._queue[-1]))[:3, 3]
+        assert end - start == pytest.approx([0.0, 0.0, -0.02], abs=1e-3)
+        # Sent as encoder angles: the shoulder is told farther than it goes
+        assert not np.allclose(jog._queue[-1], jog._actual(jog._queue[-1]))
+    finally:
+        if jog is not None:
+            jog.destroy_node()
+        rclpy.try_shutdown()

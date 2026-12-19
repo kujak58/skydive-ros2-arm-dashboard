@@ -102,10 +102,11 @@ class B601ArmNode(Node):
             )
         self._collision = None
         if p["urdf"] and has_collision_shapes(p["urdf"]):
-            self._collision = CollisionModel.from_urdf(p["urdf"], config)
+            self._collision = CollisionModel.from_urdf(p["urdf"], config, sag=p["sag_correction"])
             self.get_logger().info(
                 "self-collision check on (URDF); floor "
                 + ("none" if config.floor_z_m is None else f"z {config.floor_z_m:g} m")
+                + ("; where the arm sags to" if p["sag_correction"] else "")
             )
         else:
             self.get_logger().warning(
@@ -278,6 +279,8 @@ class B601ArmNode(Node):
             "config": "",
             # Seeed's URDF: commands that make its collision shapes touch are refused
             "urdf": "",
+            # The self-collision check where the B601-DM sags to (skydive_b601.sag)
+            "sag_correction": False,
             "port": "",  # "" = the one in port_file, else wait for the dashboard
             "port_file": "",  # the last port connected is kept here ("" = not kept)
             # Zeros set with gripper_set_zero (JSON {joint: offset_rad}); "" = not kept

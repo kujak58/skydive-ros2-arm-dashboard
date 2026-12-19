@@ -35,6 +35,7 @@ from .config import ArmConfig
 from .description import _PACKAGE, package_roots_near
 from .errors import ConfigError
 from .kinematics import Chain, _transform, rotation_about, rpy_matrix
+from .sag import SagModel
 
 FLOOR = "floor"
 STEP_RAD = 0.01  # largest joint change between two checked poses of a motion
@@ -91,13 +92,16 @@ class CollisionModel:
         joined: Iterable[tuple[str, str]],
         reference: Mapping[str, float],
         floor_z_m: float | None,
+        sag: SagModel | None = None,
     ) -> None:
         """Use from_urdf. ``shapes``: (link, FCL geometry, pose in the link);
         ``attached``: (link, parent link, pose in the parent) for links off the
         chain, parents first; a link listed twice is placed twice (both ends of
-        a finger's travel); ``joined``: link pairs never checked."""
+        a finger's travel); ``joined``: link pairs never checked; ``sag``:
+        positions are encoder angles, checked where the sagging links are."""
         import fcl
 
+        self.sag = sag
         self._fcl = fcl
         self.chain = chain
         self.floor_z_m = floor_z_m
@@ -148,8 +152,10 @@ class CollisionModel:
         base: str = "base_link",
         tip: str = "end_link",
         package_roots: Mapping[str, str | Path] | None = None,
+        sag: bool = False,
     ) -> CollisionModel:
-        """``urdf``: the URDF file (its meshes are found from where it is)."""
+        """``urdf``: the URDF file (its meshes are found from where it is);
+        ``sag``: check where the B601-DM's links sag to (SagModel)."""
         try:
             import fcl
         except ImportError as exc:
@@ -257,13 +263,14 @@ class CollisionModel:
         if not shapes:
             raise ConfigError(f"URDF {urdf}: no <collision> shapes")
         reference = config.poses.get("rest", {})
-        return cls(chain, shapes, attached, joined, reference, config.floor_z_m)
+        sag_model = SagModel.from_urdf(path, chain) if sag else None
+        return cls(chain, shapes, attached, joined, reference, config.floor_z_m, sag_model)
 
     # Checks
 
     def touching(self, q: np.ndarray) -> list[tuple[str, str]]:
         """The checked link pairs that touch at chain positions ``q``."""
-        self._place(q)
+        self._place(q if self.sag is None else self.sag.actual(q))
         fcl = self._fcl
         found = []
         for i, j in self._pairs:

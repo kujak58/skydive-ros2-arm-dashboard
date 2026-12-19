@@ -4,11 +4,15 @@ A step is planned whole (``skydive_b601.kinematics``), then streamed to the
 driver's ``joint_command`` at ``rate_hz``. It starts from the driver's held
 goal (``joint_goal``), not the measured pose, so repeated steps do not sink
 under gravity; a step asked for while one is moving starts where that one ends.
+With sag_correction (recommended on the B601-DM), steps are planned where the
+links sag to under their weight and sent as the encoder angles that put them
+there (skydive_b601.sag).
 
 Topics (relative: run it in the driver's namespace):
   joint_goal, joint_states, arm_status   in, from the driver
   joint_command   sensor_msgs/JointState   out: the arm joints, while moving
   tool_pose       geometry_msgs/PoseStamped  the tool in the base frame, measured
+                  (with sag_correction: where the sagging arm puts it)
   jog_active      std_msgs/Bool (latched)  a step is being streamed
 Services:
   jog       skydive_b601_interfaces/Jog
@@ -37,6 +41,7 @@ from std_srvs.srv import Trigger
 from skydive_b601 import ArmConfig, ArmError
 from skydive_b601.collision import CollisionModel, has_collision_shapes
 from skydive_b601.kinematics import Chain, PlanError, rotation_vector
+from skydive_b601.sag import B601_DM_RAD_PER_NM, SagModel
 
 # A step longer than this (queued steps included) is refused: a stuck button
 # must not leave the arm moving for long.
@@ -80,16 +85,22 @@ class JogNode(Node):
                 "linear_speed_m_s": 0.25,
                 "angular_speed_rad_s": 2.5,
                 "pose_rate_hz": 20.0,
+                # The B601-DM sags under its weight past its encoders: plan and
+                # show the tool where it is (skydive_b601.sag). Recommended on it
+                "sag_correction": False,
             }.items()
         }
         if not p["config"] or not p["urdf"]:
             raise ArmError("parameters 'config' (arm YAML) and 'urdf' are needed")
         config = ArmConfig.load(p["config"])
         self._chain = Chain.from_urdf(p["urdf"], config, p["base_frame"], p["tool_frame"])
+        self._sag = SagModel.from_urdf(p["urdf"], self._chain) if p["sag_correction"] else None
+        if self._sag is not None:
+            self.get_logger().info(f"sag correction on: {B601_DM_RAD_PER_NM} rad per N m")
         self._collision = None
         if has_collision_shapes(p["urdf"]):
             self._collision = CollisionModel.from_urdf(
-                p["urdf"], config, p["base_frame"], p["tool_frame"]
+                p["urdf"], config, p["base_frame"], p["tool_frame"], sag=p["sag_correction"]
             )
         else:
             self.get_logger().warning("no self-collision check: the URDF has no <collision>")
@@ -168,24 +179,36 @@ class JogNode(Node):
         values = [*request.translation_m, *request.rotation_rad]
         if not all(isfinite(v) for v in values):
             raise PlanError("translation and rotation must be finite")
-        start = self._queue[-1] if self._queue else self._goal
+        start = self._queue[-1] if self._queue else self._goal  # encoder angles
         try:
+            # Planned where the links are (with sag correction), sent as encoder angles
             plan = self._chain.plan_jog(
-                start, request.translation_m, request.rotation_rad, self._linear, self._angular,
-                self._rate_hz,
+                self._actual(start), request.translation_m, request.rotation_rad, self._linear,
+                self._angular, self._rate_hz,
             )  # fmt: skip
         except PlanError as exc:
             raise PlanError(with_hint(str(exc), request.translation_m)) from exc
+        waypoints = [self._commanded(q) for q in plan.waypoints]
         if self._collision is not None:
-            why = self._collision.check_path([start, *plan.waypoints])
+            why = self._collision.check_path([start, *waypoints])
             if why:
                 raise PlanError(why)
         queued_s = (len(self._queue) + len(plan.waypoints)) / self._rate_hz
         if queued_s > MAX_QUEUE_S:
             raise ArmError(f"too many steps queued ({queued_s:.1f} s): wait or stop")
-        self._queue.extend(plan.waypoints)
+        self._queue.extend(waypoints)
         self._active.publish(Bool(data=True))
         return plan.duration_s
+
+    def _actual(self, encoder: np.ndarray) -> np.ndarray:
+        return encoder if self._sag is None else self._sag.actual(encoder)
+
+    def _commanded(self, actual: np.ndarray) -> np.ndarray:
+        """Encoder angles for ``actual``, kept within the joint limits (the sag
+        is a few degrees: at a limit the joint stops there)."""
+        if self._sag is None:
+            return actual
+        return np.clip(self._sag.commanded(actual), self._chain.lower, self._chain.upper)
 
     def _on_stop(self, _request, response: Trigger.Response):
         self._clear("stopped")
@@ -216,7 +239,7 @@ class JogNode(Node):
     def _publish_pose(self) -> None:
         if self._measured is None:
             return
-        pose = self._chain.forward(self._measured)
+        pose = self._chain.forward(self._actual(self._measured))
         msg = PoseStamped()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.header.frame_id = self._base_frame

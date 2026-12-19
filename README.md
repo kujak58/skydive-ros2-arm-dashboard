@@ -11,8 +11,8 @@ PC（このリポジトリがある方）から ssh で Jetson に送って、Do
 # 1. Jetson に送って Docker イメージを作る（初回は 10 分ほど）
 scripts/b601.sh my-jetson build
 
-# 2. 起動
-scripts/b601.sh my-jetson up
+# 2. 起動（B601-DM の実機では sag_correction:=true を推奨。下の「垂れの補正」）
+scripts/b601.sh my-jetson up sag_correction:=true
 
 # 3. Mac のブラウザで開く（LAN でも Tailscale でも）
 open http://my-jetson:9080
@@ -72,7 +72,7 @@ WSL の Ubuntu にこのリポジトリを clone して、`local` で同じよ�
 | `test` | テスト |
 | `ports` | シリアルのアダプター一覧（SETTINGS にも出ます） |
 
-launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
+launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`、`sag_correction`。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
 
 </details>
 
@@ -96,6 +96,27 @@ launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`ena
 | `gripper_set_zero` | `std_srvs/Trigger` | トルクオフのときだけ: グリッパーの今の位置を 0 にする（`offsets.json` に残す。モーターには書かない） |
 | `/skydive/list_cameras` | `skydive_b601_interfaces/ListCameras` | ロボット側の PC のビデオデバイスと、起動中のカメラ |
 | `/skydive/set_cameras` | `skydive_b601_interfaces/SetCameras` | このデバイスのカメラだけを動かす（ほかは止める）。次の起動にも残る |
+
+</details>
+
+<details><summary>垂れの補正（sag_correction）</summary>
+
+B601-DM は、腕の重さで**モーターのエンコーダーより先**（減速機のガタ、リンクのたわみ）が垂れます。モーターは指令どおりの角度を読んでいるのに、指先は URDF の計算より下にあります。ある1台（純正のソフトグリッパー付き）でトルクを入れて測ったところ、次のとおりでした。
+
+| 姿勢 | URDF の計算 | 実測 |
+|---|---|---|
+| READY | 41.4 cm | 37 cm |
+| 机に着けた姿勢 | 7.1 cm | 0（机に接触） |
+| REST | 19.2 cm | 18 cm |
+
+READY でグリッパーを手で持ち上げると、肩とひじの読みはほとんど変わらないまま約 4 cm 上がります。
+
+`sag_correction:=true` にすると、各関節が「腕を支えるトルク（URDF の質量から計算）× 係数」だけ垂れるとみなして、次のことをその垂れた位置で行います。
+- TOOL XYZ の表示（`tool_pose`）
+- TRANSLATE / ROTATE の計画（モーターにはエンコーダーの角度に直して送ります）
+- 自己干渉と床のチェック
+
+係数は `skydive_b601/sag.py` の `B601_DM_RAD_PER_NM`（J2 0.026、J3 0.005 rad/Nm）です。この値で上の3つの姿勢が 37.0 / 0 / 18.2 cm になります。既定は OFF です。B601-DM 以外の腕や、別の個体では値が合わないことがあります。
 
 </details>
 
