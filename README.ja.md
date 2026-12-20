@@ -1,4 +1,4 @@
-# skydive_b601_demo
+# skydive-ros2-arm-dashboard
 
 Seeed reBot Arm B601-DM（標準グリッパー付き）を、ブラウザのダッシュボード（SKYDIVE）から操作します。
 ロボット側は Jetson の Docker で動き、Mac からはブラウザで開くだけです。

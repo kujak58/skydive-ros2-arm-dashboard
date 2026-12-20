@@ -1,4 +1,4 @@
-# skydive_b601_demo
+# skydive-ros2-arm-dashboard
 
 English | [日本語](README.ja.md)
 
