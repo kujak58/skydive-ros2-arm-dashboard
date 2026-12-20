@@ -106,6 +106,10 @@ class JogNode(Node):
             raise ArmError("parameters 'config' (arm YAML) and 'urdf' are needed")
         config = ArmConfig.load(p["config"])
         self._chain = Chain.from_urdf(p["urdf"], config, p["base_frame"], p["tool_frame"])
+        # EASY's tilt pivot: the link the wrist pitch joint turns
+        self._wrist_link = dict(
+            zip(self._chain.names, (c for c, _ in self._chain.joint_axes()), strict=True)
+        )[WRIST_PITCH_JOINT]
         self._sag = SagModel.from_urdf(p["urdf"], self._chain) if p["sag_correction"] else None
         if self._sag is not None:
             self.get_logger().info(f"sag correction on: {B601_DM_RAD_PER_NM} rad per N m")
@@ -196,8 +200,11 @@ class JogNode(Node):
         actual = self._actual(start)
         translation, rotation = request.translation_m, request.rotation_rad
         if request.frame == "arm":
+            # The tilt turns about the wrist (joint4): that joint alone
+            frames = dict(self._chain.frames(actual))
+            pivot = frames[self._wrist_link][:3, 3]
             translation, rotation = arm_frame_step(
-                self._chain.forward(actual), translation, rotation
+                self._chain.forward(actual), translation, rotation, pivot
             )
         elif request.frame not in ("", "base"):
             raise PlanError(f"unknown frame {request.frame!r}: '', 'base' or 'arm'")

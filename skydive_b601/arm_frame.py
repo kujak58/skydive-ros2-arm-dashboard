@@ -6,10 +6,12 @@ direction, and a rotation about a base axis does something else once the
 gripper has turned. Here the arm and the wrist are apart:
 
 - forward: horizontally along the arm (out from the base's vertical axis)
-- left: the arm swings about the base's vertical axis, the fingertips by this
-  arc length (joint1 alone: the gripper turns with the arm)
+- left: a straight line across the arm, the gripper turning with the arm so
+  that it keeps pointing along it (the wrist does not turn back)
 - up: vertically
-- tilt (+ down): about the horizontal axis across the arm, at the fingertips
+- tilt (+ down): about the horizontal axis across the arm through the wrist
+  (``pivot``, joint4 on the B601: that joint alone). The fingertips go down
+  or up with it; they are not brought back: the next step goes down anyway
 - twist: about the gripper's pointing axis (the tool's x; joint6 on the B601)
 
 ``arm_frame_step`` turns one into the base-frame step ``Chain.plan_jog`` takes.
@@ -28,10 +30,14 @@ MIN_RADIUS_M = 0.05
 _UP = np.array([0.0, 0.0, 1.0])
 
 
-def arm_frame_step(pose: np.ndarray, translation_m, rotation_rad) -> tuple[np.ndarray, np.ndarray]:
+def arm_frame_step(
+    pose: np.ndarray, translation_m, rotation_rad, pivot=None
+) -> tuple[np.ndarray, np.ndarray]:
     """The base-frame (translation, rotation vector) of a step from the tool
     pose ``pose`` (4x4, base frame): ``translation_m`` = (forward, left, up),
-    ``rotation_rad`` = (twist, tilt, 0). Raises PlanError."""
+    ``rotation_rad`` = (twist, tilt, 0). ``pivot``: the point the tilt turns
+    about (the wrist), in the base frame; None: the fingertips. Raises
+    PlanError."""
     move = np.asarray(translation_m, dtype=float)
     turn = np.asarray(rotation_rad, dtype=float)
     if move.shape != (3,) or turn.shape != (3,) or not np.all(np.isfinite([*move, *turn])):
@@ -50,11 +56,18 @@ def arm_frame_step(pose: np.ndarray, translation_m, rotation_rad) -> tuple[np.nd
     across = np.array([-math.sin(heading), math.cos(heading), 0.0])  # left of the arm
     forward, left, up = move
     twist, tilt, _ = turn
-    swing = rotation_about(_UP * (left / radius))
-    target = swing @ (position + forward * along + up * _UP)
     # Tilt about the axis across the arm (+ about the left one turns the
-    # pointing axis down), twist about the gripper's own; then the swing
-    delta = swing @ rotation_about(across * tilt) @ rotation_about(rotation[:, 0] * twist)
+    # pointing axis down) through the pivot, which takes the fingertips along
+    tilting = rotation_about(across * tilt)
+    centre = position if pivot is None else np.asarray(pivot, dtype=float)
+    target = centre + tilting @ (position - centre)
+    target = target + forward * along + left * across + up * _UP
+    if math.hypot(target[0], target[1]) < MIN_RADIUS_M:
+        raise PlanError("that would take the fingertips over the base")
+    # The gripper turns with the arm (to the new heading), so it keeps
+    # pointing along it; twist about its own axis
+    turn_with_arm = rotation_about(_UP * (math.atan2(target[1], target[0]) - heading))
+    delta = turn_with_arm @ tilting @ rotation_about(rotation[:, 0] * twist)
     return target - position, rotation_vector(delta)
 
 

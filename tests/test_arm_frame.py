@@ -27,20 +27,28 @@ def seeed():
     return chain, start
 
 
+def wrist(chain, q):
+    """joint4's point: EASY's tilt pivot (as the jog node finds it)."""
+    link = dict(zip(chain.names, (c for c, _ in chain.joint_axes()), strict=True))["joint4"]
+    return dict(chain.frames(q))[link][:3, 3]
+
+
 def step(chain, q, translation, rotation):
-    dp, dr = arm_frame_step(chain.forward(q), translation, rotation)
+    dp, dr = arm_frame_step(chain.forward(q), translation, rotation, wrist(chain, q))
     return chain.plan_jog(q, dp, dr, 0.25, 2.5, 50.0).waypoints[-1]
 
 
-def test_left_swings_the_arm_on_joint1_alone(seeed):
+def test_left_goes_straight_across_the_arm_and_the_gripper_turns_with_it(seeed):
     chain, q = seeed
     end = step(chain, q, [0, 0.02, 0], [0, 0, 0])
-    assert end[0] > q[0]  # to the left
-    assert end[1:] == pytest.approx(q[1:], abs=2e-3)
     p0, p1 = chain.forward(q)[:3, 3], chain.forward(end)[:3, 3]
-    radius = math.hypot(p0[0], p0[1])
-    assert radius * (end[0] - q[0]) == pytest.approx(0.02, abs=1e-3)  # the arc, 20 mm
-    assert p1[2] == pytest.approx(p0[2], abs=1e-3)
+    across = np.array([-math.sin(0.4), math.cos(0.4), 0.0])
+    assert p1 - p0 == pytest.approx(0.02 * across, abs=1e-3)  # a straight line
+    assert end[0] > q[0]  # the base turns left
+    assert end[4:] == pytest.approx(q[4:], abs=2e-3)  # the wrist does not turn back
+    assert tilt_and_twist(chain.forward(end)) == pytest.approx(
+        tilt_and_twist(chain.forward(q)), abs=2e-3
+    )
 
 
 def test_forward_and_up_go_along_the_arm_and_keep_joint1(seeed):
@@ -56,14 +64,15 @@ def test_forward_and_up_go_along_the_arm_and_keep_joint1(seeed):
     )
 
 
-def test_tilt_points_the_gripper_down_about_the_fingertips(seeed):
+def test_tilt_turns_the_wrist_alone_and_takes_the_fingertips_down(seeed):
     chain, q = seeed
     end = step(chain, q, [0, 0, 0], [0, math.radians(20), 0])
     tilt, twist = tilt_and_twist(chain.forward(end))
-    assert math.degrees(tilt) == pytest.approx(20, abs=0.2)
+    assert math.degrees(tilt) == pytest.approx(20, abs=0.6)
     assert math.degrees(twist) == pytest.approx(0, abs=0.2)
-    assert chain.forward(end)[:3, 3] == pytest.approx(chain.forward(q)[:3, 3], abs=1e-3)
-    assert end[0] == pytest.approx(q[0], abs=2e-3)
+    changed = np.abs(end - q) > 2e-3
+    assert list(np.array(chain.names)[changed]) == ["joint4"]
+    assert chain.forward(end)[2, 3] < chain.forward(q)[2, 3] - 0.02  # down with it
 
 
 def test_twist_turns_about_the_pointing_axis_also_when_tilted(seeed):

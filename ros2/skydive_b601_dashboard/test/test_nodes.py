@@ -121,18 +121,16 @@ def test_easy_steps_are_relative_to_the_arm(ros):
     start = seen["pose"][-1].pose.position
     radius = np.hypot(start.x, start.y)
 
-    # LEFT swings the arm: the fingertips on a circle about the base, as high
+    # LEFT: straight across the arm (READY: the arm points along +x), as high
+    assert radius == pytest.approx(start.x, abs=1e-3)
     left = jog(executor, client, (0.0, 0.05, 0.0), frame="arm")
     assert left.success, left.message
-    angle = 0.05 / radius
 
-    def swung():
+    def moved():
         p = seen["pose"][-1].pose.position
-        return (p.x, p.y, p.z) == pytest.approx(
-            (radius * np.cos(angle), radius * np.sin(angle), start.z), abs=3e-3
-        )
+        return (p.x, p.y, p.z) == pytest.approx((start.x, start.y + 0.05, start.z), abs=3e-3)
 
-    spin_until(executor, swung, timeout_s=6.0)
+    spin_until(executor, moved, timeout_s=6.0)
     spin_until(executor, lambda: seen["active"][-1] is False)
 
     bad = jog(executor, client, (0.02, 0.0, 0.0), frame="tool")
