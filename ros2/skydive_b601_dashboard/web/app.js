@@ -8,6 +8,9 @@ const host = location.hostname || "localhost";
 const STORE = "skydive.settings.v1";
 const INSTRUCTION_STORE = "skydive.instruction";
 const INSTRUCTION_TOPIC = "/skydive/instruction";
+// In the box until someone writes another (or empties it) in this browser
+const DEFAULT_INSTRUCTION =
+  "Pick up the banana and put it in the area outlined with black tape.";
 const IMAGE_TYPES = ["sensor_msgs/msg/Image", "sensor_msgs/msg/CompressedImage"];
 const ARM_JOINTS = ["joint1", "joint2", "joint3", "joint4", "joint5", "joint6"];
 const MAX_CAMERAS = 4;
@@ -514,7 +517,7 @@ showSign();
 // ---------- instruction ----------
 
 const box = $("instruction");
-box.value = localStorage.getItem(INSTRUCTION_STORE) || "";
+box.value = localStorage.getItem(INSTRUCTION_STORE) ?? DEFAULT_INSTRUCTION;
 box.addEventListener("focus", () => {
   writingInstruction = true;
   showSign();
@@ -582,11 +585,12 @@ function renderCameras() {
         ? `<div class="tile-height"><span class="what">TOOL Z · FINGERTIPS ABOVE THE TABLE</span>` +
           `<span class="value"><b class="tool-z-value">${toolZmm}</b> mm</span>` +
           `<span class="safe">GOING LOW IS SAFE: THE ARM STOPS AT THE TABLE</span>` +
-          `<span class="rule">GRIP ONLY NEAR THE TABLE, BELOW THE OBJECT'S MIDDLE</span></div>`
+          `<span class="rule">IF YOU SEE THE OBJECT HERE, CHECK THE FINGERS OVERLAP IT WELL (PAST ITS MIDDLE) BEFORE GRIPPING</span></div>`
         : "") +
       (isWrist(cam.topic)
         ? `<div class="tile-height"><span class="what">JAW OPENING</span>` +
           `<span class="value"><b class="jaw-value">${wristView.jawMm}</b> mm</span>` +
+          `<span class="note">BEFORE GRIPPING: CHECK ON THE OTHER CAMERAS THAT THE FINGERS OVERLAP THE OBJECT</span>` +
           `<span class="rule">GRIP FIRMLY: CLOSE IN −2 / −5 MM STEPS UNTIL THE SOFT FINGERTIPS CLEARLY BEND ON THE OBJECT</span></div>`
         : "");
     grid.appendChild(tile);
