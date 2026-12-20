@@ -91,8 +91,10 @@ def test_disable_torque(runner):
 
 
 def test_pose_at_a_limit_ends_exactly_on_it(config):
-    # joint4 0.12 -> 1.5708 rounds 1 ulp past the limit if interpolated at ratio 1.
-    poses = {**config.poses, "up": {**config.poses["rest"], "joint4": 1.5708}}
+    # joint4 0.12 -> its upper limit (1.5708 then) rounded 1 ulp past it if
+    # interpolated at ratio 1.
+    limit = next(j.upper_rad for j in config.joints if j.name == "joint4")
+    poses = {**config.poses, "up": {**config.poses["rest"], "joint4": limit}}
     cfg = type(config)(**{**config.__dict__, "poses": poses})
     arm = B601Arm(cfg, bus=MockBus(cfg, positions={"joint4": 0.12}))
     arm.connect()
@@ -102,7 +104,7 @@ def test_pose_at_a_limit_ends_exactly_on_it(config):
         wait_for(lambda: runner.status().pose is None)
         time.sleep(0.05)
         assert runner.status().running
-        assert runner.goal()["joint4"] == 1.5708
+        assert runner.goal()["joint4"] == limit
     arm.disconnect()
 
 
@@ -150,7 +152,7 @@ def test_command_invalid_by_the_time_it_runs_is_dropped_and_held(runner):
 def test_move_to_pose_in_stages(runner):
     # The YAML's stages for rest: to about READY, the wrist, then the fold
     stages = runner._arm.config.pose_stages["rest"]
-    assert stages[0] == {"joint1": 0.0, "joint2": -0.6, "joint3": -1.0}
+    assert stages[0] == {"joint1": 0.0, "joint2": -0.6, "joint3": -1.0, "joint4": (-1.5359, 1.2)}
     assert stages[1] == ("joint4", "joint5", "joint6")
     runner.enable_torque()
     runner.submit_command({"joint2": -1.5, "joint3": -0.5, "joint4": 0.8})
@@ -184,6 +186,17 @@ def test_pose_waypoints_skip_the_waypoint_with_nothing_to_make_room_for():
     assert durations == pytest.approx([0.02, 0.3])
     at_rest, durations = pose_waypoints(target, target, stages, 1.0)
     assert at_rest == [target] and durations == []
+
+
+def test_a_range_waypoint_moves_a_joint_into_it_only_when_outside():
+    stages = [{"joint2": -0.6, "joint4": (-1.0, 1.2)}, ["joint4"], ["joint2"]]
+    target = {"joint2": 0.0, "joint4": 0.0}
+    deep, _ = pose_waypoints({"joint2": -0.3, "joint4": 1.9}, target, stages, 1.0)
+    assert [w["joint4"] for w in deep] == [1.9, 1.2, 0.0, 0.0]  # brought to 1.2 on the way
+    bent, _ = pose_waypoints({"joint2": -0.3, "joint4": 0.8}, target, stages, 1.0)
+    assert [w["joint4"] for w in bent] == [0.8, 0.8, 0.0, 0.0]  # in the range: stays
+    up, _ = pose_waypoints({"joint2": -0.3, "joint4": -1.4}, target, stages, 1.0)
+    assert [w["joint4"] for w in up] == [-1.4, -1.0, 0.0, 0.0]
 
 
 def test_ready_leaves_the_gripper_where_it_is(runner):

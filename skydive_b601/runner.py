@@ -50,7 +50,7 @@ SETTLED_RAD = 0.05
 def pose_waypoints(
     start: Mapping[str, float],
     target: Mapping[str, float],
-    stages: Sequence[tuple[str, ...] | Mapping[str, float]] | None,
+    stages: Sequence[tuple[str, ...] | Mapping[str, float | tuple[float, float]]] | None,
     speed_rad_s: float,
     pause_s: float = 0.0,
     joint_speeds: Mapping[str, float] | None = None,
@@ -58,7 +58,8 @@ def pose_waypoints(
     """The waypoints (the first is ``start``) and the time between each two of
     a staged move to ``target`` (ArmRunner.move_to_pose). A list stage moves
     its joints to the target; a map stage {joint: rad} moves its joints to
-    those values, to make room for the next list stage, and is skipped when
+    those values (a (low, high) value: into that range, if not in it
+    already), to make room for the next list stage, and is skipped when
     that stage has nothing to do (its joints within SETTLED_RAD of the
     target). Within a stage the joints arrive together and the farthest moves
     at ``speed_rad_s`` (or its own in ``joint_speeds``, e.g. the gripper's);
@@ -73,7 +74,10 @@ def pose_waypoints(
             following = next((g for g in stages[i + 1 :] if not isinstance(g, Mapping)), ())
             if all(abs(last[n] - target[n]) <= SETTLED_RAD for n in following):
                 continue
-            moves = dict(group)
+            moves = {
+                n: min(max(last[n], v[0]), v[1]) if isinstance(v, tuple) else v
+                for n, v in group.items()
+            }
         else:
             moves = {n: target[n] for n in group}
         duration = max(

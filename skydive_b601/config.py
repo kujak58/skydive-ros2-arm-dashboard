@@ -82,8 +82,8 @@ class ArmConfig:
     # pose -> groups of joints that move one group after the other on the way
     # there (move_to_pose, the driver's shutdown). Every joint is
     # in exactly one group. A pose not listed: every joint moves together.
-    # A list stage: joints to the pose's values; a map stage {joint: rad}: a
-    # waypoint on the way (see _pose_stages).
+    # A list stage: joints to the pose's values; a map stage {joint: rad or
+    # (low, high)}: a waypoint on the way (see _pose_stages).
     pose_stages: dict[str, tuple[tuple[str, ...] | dict[str, float], ...]] = field(
         default_factory=dict
     )
@@ -259,14 +259,18 @@ def _joint(data: Any, index: int, backend: str) -> JointConfig:
     return joint
 
 
-Stage = tuple[str, ...] | dict[str, float]
+# A waypoint's value: a joint goes to a rad, or into a (low, high) range
+# (staying put if already in it)
+Waypoint = float | tuple[float, float]
+Stage = tuple[str, ...] | dict[str, Waypoint]
 
 
 def _pose_stages(data: dict, config: ArmConfig) -> dict[str, tuple[Stage, ...]]:
     """A pose's stages, one after the other: a list of joints moves them to the
     pose's values; a map {joint: rad} moves those joints to those values on
     the way (runner.pose_waypoints: skipped when the next list has nothing to
-    do)."""
+    do). A value [low, high] instead of a rad brings the joint into that
+    range, the nearest end, and leaves it where it is when already in it."""
     out = {}
     names = config.joint_names
     for pose, groups in data.items():
@@ -305,15 +309,25 @@ def _pose_stages(data: dict, config: ArmConfig) -> dict[str, tuple[Stage, ...]]:
                     raise ConfigError(f"{where}: unknown joint {n!r} (joints: {pose_joints})")
                 if final[n] < i:
                     raise ConfigError(f"{where}: {n} in a waypoint after its list")
-                if isinstance(value, bool) or not isinstance(value, (int, float)):
-                    raise ConfigError(f"{where}: {n} must be a number, got {value!r}")
-                joint = config.joint(n)
-                if not joint.lower_rad <= value <= joint.upper_rad:
+                values = value if isinstance(value, list) else [value]
+                if len(values) not in (1, 2) or any(
+                    isinstance(v, bool) or not isinstance(v, (int, float)) for v in values
+                ):
                     raise ConfigError(
-                        f"{where}: {n} = {value:g} rad is outside "
-                        f"[{joint.lower_rad:g}, {joint.upper_rad:g}]"
+                        f"{where}: {n} must be a number or [low, high], got {value!r}"
                     )
-                approach[n] = float(value)
+                joint = config.joint(n)
+                for v in values:
+                    if not joint.lower_rad <= v <= joint.upper_rad:
+                        raise ConfigError(
+                            f"{where}: {n} = {v:g} rad is outside "
+                            f"[{joint.lower_rad:g}, {joint.upper_rad:g}]"
+                        )
+                if len(values) == 2 and values[0] > values[1]:
+                    raise ConfigError(f"{where}: {n} = {value!r}: low above high")
+                approach[n] = (
+                    (float(values[0]), float(values[1])) if len(values) == 2 else float(values[0])
+                )
             stages.append(approach)
         out[str(pose)] = tuple(stages)
     return out

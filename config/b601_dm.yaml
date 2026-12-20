@@ -38,8 +38,10 @@ joints:
      lower_rad: -2.9671, upper_rad: 0.0, max_velocity_rad_s: 2.0}
   - {name: joint3, motor_id: 0x03, feedback_id: 0x13, model: 4340P,
      lower_rad: -3.14, upper_rad: 0.0, max_velocity_rad_s: 2.0}
+  # joint4: measured on the arm by hand, 2026-12-20: -90.7 (gripper up) to
+  # +124.7 deg (down; the URDF says +90). Kept 3 and 5 deg inside: -88 to +120.
   - {name: joint4, motor_id: 0x04, feedback_id: 0x14, model: "4310",
-     lower_rad: -1.3963, upper_rad: 1.5708, max_velocity_rad_s: 3.0}
+     lower_rad: -1.5359, upper_rad: 2.0944, max_velocity_rad_s: 3.0}
   - {name: joint5, motor_id: 0x05, feedback_id: 0x15, model: "4310",
      lower_rad: -1.5708, upper_rad: 1.5708, max_velocity_rad_s: 3.0}
   - {name: joint6, motor_id: 0x06, feedback_id: 0x16, model: "4310",
@@ -61,17 +63,20 @@ joints:
 # shutdown). A list: those joints go to the pose's values (every joint of the
 # pose in exactly one list). A map {joint: rad}: a waypoint on the way, to
 # make room for the next list; skipped when that list's joints are already
-# within 0.05 rad of the pose.
+# within 0.05 rad of the pose. [low, high] instead of a rad: into that range
+# (the nearest end), or where it is when already in it.
 # To rest: (1) the base turns home and the shoulder and elbow go to about
 # READY; (2) the wrist straightens; (3) the arm folds; (4) the gripper closes
 # (gently: force_ratio; at its own max_velocity_rad_s, not the pose speed).
 # (1) is skipped when the wrist is already straight. Folding with the wrist bent down drives it into
 # link2 (URDF self-collision: every one of 104 such poses tried); with these
-# stages none of 400 random poses with the wrist bent down touched.
+# stages none of 400 random poses with the wrist bent down touched. In (1) the
+# wrist also comes back to 1.2 rad if bent down further: past 90 degrees
+# (joint4 goes to 120) the fingers hit link2 on the way (24 of 400 poses).
 # pose_stage_pause_s: the hold between two stages, for the joints to catch up.
 pose_stages:
   rest:
-    - {joint1: 0.0, joint2: -0.6, joint3: -1.0}
+    - {joint1: 0.0, joint2: -0.6, joint3: -1.0, joint4: [-1.5359, 1.2]}
     - [joint4, joint5, joint6]
     - [joint1, joint2, joint3]
     - [gripper]

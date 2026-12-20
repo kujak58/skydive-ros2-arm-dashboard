@@ -114,6 +114,18 @@ def test_motor_angle_mapping():
             "pose_stages.rest: joint2 = 0.5 rad is outside",
         ),
         (
+            lambda d: d["pose_stages"]["rest"][0].update(joint4=[1.2, -1.0]),
+            "pose_stages.rest: joint4 = [1.2, -1.0]: low above high",
+        ),
+        (
+            lambda d: d["pose_stages"]["rest"][0].update(joint4=[-1.0, 3.0]),
+            "pose_stages.rest: joint4 = 3 rad is outside",
+        ),
+        (
+            lambda d: d["pose_stages"]["rest"][0].update(joint4=[0.1, 0.2, 0.3]),
+            "joint4 must be a number or [low, high]",
+        ),
+        (
             lambda d: d["pose_stages"]["rest"][0].update(claw=1.0),
             "pose_stages.rest: unknown joint 'claw'",
         ),
