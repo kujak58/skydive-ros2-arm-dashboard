@@ -164,10 +164,6 @@ ros.subscribe(
         joints.push(`<span><b>J7</b>${fixed(deg, 1)}°</span>`);
         $("j7-rad").textContent = fixed(m.position[i], 3);
         $("j7-deg").textContent = fixed(deg, 1);
-        if (m.effort?.length > i) {
-          wristView.forceNm = fixed(m.effort[i], 2);
-          document.querySelectorAll(".j7-force-value").forEach((el) => (el.textContent = wristView.forceNm));
-        }
       }
       if (name === "finger_left") showJaw(2 * m.position[i] * 1000);
     });
@@ -509,9 +505,9 @@ function chosenCameras() {
 // that the table is safe (agents afraid of hitting it grip too high)
 let toolZmm = "—";
 const isSide = (topicName) => /\bSIDE\b/i.test(roleOf(topicName));
-// A WRIST camera shows how wide the jaw is and how hard the gripper (J7)
-// pulls: closed all the way, it crushes soft things (a banana)
-const wristView = { jawMm: "—", forceNm: "—" };
+// A WRIST camera shows how wide the jaw is and how to grip: by the fingertips
+// bending, seen there (the gripper's numbers did not tell a good grip)
+const wristView = { jawMm: "—" };
 const isWrist = (topicName) => /\bWRIST\b/i.test(roleOf(topicName));
 
 function renderCameras() {
@@ -541,10 +537,9 @@ function renderCameras() {
           `<span class="rule">GRIP ONLY NEAR THE TABLE, BELOW THE OBJECT'S MIDDLE</span></div>`
         : "") +
       (isWrist(cam.topic)
-        ? `<div class="tile-height"><span class="what">JAW OPENING · J7 GRIP FORCE</span>` +
-          `<span class="value"><b class="jaw-value">${wristView.jawMm}</b> mm` +
-          `<b class="j7-force-value second">${wristView.forceNm}</b> N·m</span>` +
-          `<span class="rule">JAW: THE OBJECT'S WIDTH, THEN −2 / −5 MM. NEVER SQUEEZE SHUT</span></div>`
+        ? `<div class="tile-height"><span class="what">JAW OPENING</span>` +
+          `<span class="value"><b class="jaw-value">${wristView.jawMm}</b> mm</span>` +
+          `<span class="rule">GRIP FIRMLY: CLOSE IN −2 / −5 MM STEPS UNTIL THE SOFT FINGERTIPS CLEARLY BEND ON THE OBJECT</span></div>`
         : "");
     grid.appendChild(tile);
     const img = tile.querySelector("img");

@@ -164,7 +164,6 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tile-height .what { color: var(--muted); font-size: 11px; letter-spacing: 0.08em; }
 .tile-height .value { color: var(--muted); font-size: 14px; }
 .tile-height .value b { color: var(--text); font-size: 26px; font-weight: 600; margin-right: 4px; }
-.tile-height .value b.second { margin-left: 22px; }
 .tile-height .note { color: var(--accent); font-size: 12px; letter-spacing: 0.06em; }
 .tile-height .safe { color: var(--ok); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }
 .tile-height .rule { color: var(--warn); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; }

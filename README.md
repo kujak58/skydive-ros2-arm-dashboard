@@ -49,7 +49,7 @@ open http://localhost:9080
 - **INSTRUCTION**（右上）: 指示を書く欄。ブラウザに保存され、ROS の `/skydive/instruction`（`std_msgs/String`）にも流れます。
 - **SETTINGS**: 左は ROBOT（押すとすぐ効く: シリアルポートの CONNECT / DISCONNECT、TORQUE ON / OFF、READY / REST、USB カメラ）。右は DISPLAY（APPLY で保存: 表示するカメラ（ROS の画像トピック、最大4つ）と、その役割（WRIST・SIDE など。画面のカメラ映像の左上に出ます）、ロボットの名前空間）。**TORQUE OFF** は腕が落ちるので、先に REST へ。ポートの切り替えはトルクが切れているときだけできます。故障で止まったときも CONNECT でつなぎ直せます。
 - **SIDE カメラ**: 役割を SIDE にしたカメラには、TOOL Z（指先の机からの高さ、mm）と、「GOING LOW IS SAFE: THE ARM STOPS AT THE TABLE」「GRIP ONLY NEAR THE TABLE, BELOW THE OBJECT'S MIDDLE」を重ねて出します（机に当たるのを恐れて高い位置で閉じ、指が物から抜けるため。机が台座の底と同じ面のとき。B601-DM では `sag_correction:=true` で）。下げる途中で机に当たると断られる理由にも、机には入らないので安全なこと、5 mm で寄せるかそこで閉じることを書き足します。
-- **WRIST カメラ**: 役割を WRIST にしたカメラには、JAW（指の間の開き、mm）と J7（グリッパーのモーターの力、N·m）、「JAW: THE OBJECT'S WIDTH, THEN −2 / −5 MM. NEVER SQUEEZE SHUT」を重ねて出します（閉じ切ると、バナナのような柔らかい物がつぶれるため）。
+- **WRIST カメラ**: 役割を WRIST にしたカメラには、JAW（指の間の開き、mm）と「GRIP FIRMLY: CLOSE IN −2 / −5 MM STEPS UNTIL THE SOFT FINGERTIPS CLEARLY BEND ON THE OBJECT」を重ねて出します。握りの強さは、数字より映像で見る指先のたわみのほうが当てになったためです。
 
 USB カメラは SETTINGS の USB CAMERAS にロボット側の PC につながっているものが出るので、チェックすると起動して画面に出ます（`/camera0/image_raw`, ...）。カメラは**挿している USB ポート**で見分けます（`/dev/v4l/by-path`。一覧には「5MP USB Camera · USB 2.2.4」のようにポートも出ます）。同じ型のカメラはシリアル番号まで同じことがあり、by-id では区別できないためです。選んだカメラは覚えていて、次の起動でも同じポートなら同じトピック名で立ち上がります。抜けたカメラは止め、同じポートに挿し直すと自動で起動し直します。カメラを足したら USB CAMERAS の REFRESH を押してチェックしてください。ほかの ROS のカメラも、同じ ROS_DOMAIN_ID でトピックが見えていれば DISPLAY の CAMERAS に出ます。
 
