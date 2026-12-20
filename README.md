@@ -6,9 +6,11 @@ A browser dashboard (SKYDIVE) for the Seeed reBot Arm B601-DM with its stock gri
 The robot side runs in Docker on a Jetson (or a Linux PC, or WSL); you only open the page in a browser, from a Mac or anything else.
 It is built so that a computer-use AI agent, looking at the page, can pick things up by pressing its buttons.
 
-https://github.com/user-attachments/assets/cef651a9-63ae-4088-b327-710aee3830f1
+![A computer-use agent picks up the banana from the dashboard](docs/demo.gif)
 
-*A computer-use agent doing tasks on the real arm from the dashboard: pick up the banana and put it in the taped area, then the red ball, the blue box, ... (sped up 10×).*
+*A computer-use agent picks up the banana and puts it in the taped area, from the dashboard (sped up 20×). The full video, with the red ball and the blue box after it (10×):*
+
+https://github.com/user-attachments/assets/cef651a9-63ae-4088-b327-710aee3830f1
 
 > **Caution**: this software moves a real arm. Before moving it, make sure there are no people and nothing breakable within its reach. rosbridge has no authentication (see "The dashboard"). No warranty (LICENSE).
 
