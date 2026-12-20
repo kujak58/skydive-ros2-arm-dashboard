@@ -218,12 +218,17 @@ class CameraManager(Node):
             "camera_executable": "",  # "" = v4l2_camera's v4l2_camera_node
             "width": 640,
             "height": 480,
+            # Frames per second: on a Jetson, 30 from two cameras took about two
+            # cores (the conversion, then JPEG for the page), slowing the arm's
+            # driver and jog; an agent looking at the page needs no more than 15
+            "fps": 15,
         }
         p = {k: self.declare_parameter(k, v).value for k, v in defaults.items()}
         self._dev = p["dev_dir"]
         self._sys = p["sys_dir"]
         self._executable = p["camera_executable"]
         self._size = (p["width"], p["height"])
+        self._fps = int(p["fps"])
         self._state = CameraState(p["state_file"])
         self._cameras: dict[str, CameraProcess] = {}
         self._reported: set[str] = set()
@@ -264,7 +269,7 @@ class CameraManager(Node):
         return [
             exe, "--ros-args", "-r", f"__ns:=/{name}", "-r", "__node:=v4l2_camera",
             "-p", f"video_device:={device}", "-p", "output_encoding:=rgb8",
-            "-p", f"image_size:=[{w},{h}]",
+            "-p", f"image_size:=[{w},{h}]", "-p", f"time_per_frame:=[1,{self._fps}]",
         ]  # fmt: skip
 
     def _run(self, devices: list[str], save: bool) -> list[str]:

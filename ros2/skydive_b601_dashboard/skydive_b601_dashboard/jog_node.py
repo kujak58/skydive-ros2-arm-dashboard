@@ -43,7 +43,7 @@ from std_srvs.srv import Trigger
 from skydive_b601 import ArmConfig, ArmError
 from skydive_b601.arm_frame import arm_frame_step
 from skydive_b601.collision import CollisionModel, has_collision_shapes
-from skydive_b601.kinematics import Chain, PlanError, rotation_vector
+from skydive_b601.kinematics import IK_EVERY, Chain, PlanError, rotation_vector
 from skydive_b601.sag import B601_DM_RAD_PER_NM, SagModel
 
 # A step longer than this (queued steps included) is refused: a stuck button
@@ -216,7 +216,10 @@ class JogNode(Node):
             raise PlanError(with_hint(str(exc), request.translation_m, request.frame)) from exc
         waypoints = self._commanded_path(start, plan.waypoints)
         if self._collision is not None:
-            why = self._collision.check_path([start, *waypoints])
+            # At the solved waypoints (the joints go straight between), and
+            # the driver checks each command again
+            keys = sorted({*range(IK_EVERY - 1, len(waypoints), IK_EVERY), len(waypoints) - 1})
+            why = self._collision.check_path([start, *(waypoints[i] for i in keys)])
             if why:
                 raise PlanError(with_hint(why, request.translation_m, request.frame))
         queued_s = (len(self._queue) + len(plan.waypoints)) / self._rate_hz
@@ -232,13 +235,21 @@ class JogNode(Node):
     def _commanded_path(self, start: np.ndarray, path: list[np.ndarray]) -> list[np.ndarray]:
         """Encoder angles for each of ``path`` (actual angles), kept within the
         joint limits (the sag is a few degrees: at a limit the joint stops
-        there). Each starts from the last one's: the waypoints are close."""
+        there). Solved at every IK_EVERY waypoints and the last, as the path
+        (the sag changes slowly); in between, its change is spread evenly."""
         if self._sag is None:
             return list(path)
-        out, guess = [], start
-        for actual in path:
-            guess = self._sag.commanded(actual, guess)
-            out.append(np.clip(guess, self._chain.lower, self._chain.upper))
+        keys = sorted({*range(IK_EVERY - 1, len(path), IK_EVERY), len(path) - 1})
+        sag_before, guess, last = start - self._actual(start), start, -1
+        out = []
+        for key in keys:
+            guess = self._sag.commanded(path[key], guess)
+            sag = guess - path[key]
+            for i in range(last + 1, key + 1):
+                share = (i - last) / (key - last)
+                q = path[i] + sag_before + (sag - sag_before) * share
+                out.append(np.clip(q, self._chain.lower, self._chain.upper))
+            sag_before, last = sag, key
         return out
 
     def _on_stop(self, _request, response: Trigger.Response):

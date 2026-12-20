@@ -79,6 +79,13 @@ def log(text: str) -> None:
     print(f"skydive_b601_driver: {text}", file=sys.stderr, flush=True)
 
 
+# The self-collision check is skipped for a command this close to the last
+# one checked (every joint)
+CHECK_SKIP_RAD = 0.03
+# ... while the arm (measured) is this close to it
+CHECK_NEAR_RAD = 0.15
+
+
 class B601ArmNode(Node):
     def __init__(self, **kwargs):
         super().__init__("skydive_b601_driver", **kwargs)
@@ -200,9 +207,25 @@ class B601ArmNode(Node):
         check = None
         if self._collision is not None:
             model, speeds = self._collision, self._max_velocity
+            checked: dict[str, float] = {}
 
             def check(start, goal):
-                return model.check_motion(start, goal, speeds)
+                # A goal within CHECK_SKIP_RAD of the last one checked is let
+                # through while the arm is near that one too (not after a pose
+                # move took it elsewhere): the jog sends one every 20 ms, each a
+                # little further, and a check took 8 to 15 ms of the control
+                # loop's Python time on a busy Jetson.
+                if (
+                    checked
+                    and all(abs(v - checked.get(n, v)) <= CHECK_SKIP_RAD for n, v in goal.items())
+                    and all(abs(v - checked.get(n, v)) <= CHECK_NEAR_RAD for n, v in start.items())
+                ):
+                    return None
+                why = model.check_motion(start, goal, speeds)
+                if why is None:
+                    checked.clear()
+                    checked.update(goal)
+                return why
 
         runner = ArmRunner(
             arm,

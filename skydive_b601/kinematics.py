@@ -28,6 +28,10 @@ MOVING = ("revolute", "continuous")
 
 # A jog step is slowed down to keep every joint within its speed, at most this much
 MAX_SLOWDOWN = 10.0
+# A jog step is solved (IK) at every this many waypoints, and the last; the
+# joints go in a straight line between (a few mm of the path at jog speeds).
+# On a busy Jetson each solve took milliseconds: a press waited on them all
+IK_EVERY = 4
 
 
 class PlanError(ValueError):
@@ -320,21 +324,23 @@ class Chain:
         its speed, or None when every joint keeps up. Raises PlanError."""
         steps = max(2, math.ceil(duration * rate_hz))
         dt = duration / steps
-        q = start
+        q, solved_at = start, 0
         waypoints, worst = [], (0, 1.0)
-        for k in range(1, steps + 1):
+        for k in sorted({*range(IK_EVERY, steps, IK_EVERY), steps}):
             t = k / steps
             s = 3 * t * t - 2 * t * t * t
             target = _transform(rotation_about(dr * s) @ pose[:3, :3], pose[:3, 3] + dp * s)
             result = self.solve(target, q, params)
             if not result.converged:
                 raise PlanError(self._unreachable(result, k == steps))
-            ratios = np.abs(result.positions - q) / dt / self.max_velocity
+            span = k - solved_at
+            for j in range(1, span + 1):
+                waypoints.append(q + (result.positions - q) * (j / span))
+            ratios = np.abs(result.positions - q) / (dt * span) / self.max_velocity
             i = int(np.argmax(ratios))
             if ratios[i] > worst[1]:
                 worst = (i, float(ratios[i]))
-            q = result.positions
-            waypoints.append(q)
+            q, solved_at = result.positions, k
         return waypoints, (worst if worst[1] > 1.0 else None)
 
     def _unreachable(self, result: IKResult, at_end: bool) -> str:
