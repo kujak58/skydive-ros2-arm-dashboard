@@ -5,7 +5,7 @@
   <version>0.1.0</version>
   <description>Skydive dashboard for the B601-DM: the web page, its HTTP server, the Cartesian jog, the USB camera manager and simulated cameras</description>
   <maintainer email="37392625+kujak58@users.noreply.github.com">Hideki Shimobayashi</maintainer>
-  <license>TODO</license>
+  <license>Apache-2.0</license>
 
   <!-- skydive_b601 (the repository root) has no rosdep key: on PYTHONPATH -->
   <exec_depend>rclpy</exec_depend>

@@ -18,7 +18,7 @@ setup(
     zip_safe=True,
     maintainer="Hideki Shimobayashi",
     description="ROS 2 driver for the Seeed reBot Arm B601-DM with its stock gripper",
-    license="TODO",
+    license="Apache-2.0",
     entry_points={
         "console_scripts": ["arm_node = skydive_b601_driver.arm_node:main"],
     },

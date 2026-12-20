@@ -7,6 +7,8 @@ name = "skydive-b601"
 version = "0.1.0"
 description = "Seeed reBot Arm B601-DM with its stock gripper: ROS-free driver core for the Skydive dashboard"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = [
     "PyYAML>=6,<7",

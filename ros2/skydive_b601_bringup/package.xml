@@ -5,7 +5,7 @@
   <version>0.1.0</version>
   <description>Start the B601-DM for the Skydive dashboard: driver, robot_state_publisher, rosbridge, the dashboard and cameras</description>
   <maintainer email="37392625+kujak58@users.noreply.github.com">Hideki Shimobayashi</maintainer>
-  <license>TODO</license>
+  <license>Apache-2.0</license>
 
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>

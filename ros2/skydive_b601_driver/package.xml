@@ -5,7 +5,7 @@
   <version>0.1.0</version>
   <description>ROS 2 driver for the Seeed reBot Arm B601-DM with its stock gripper (wraps the skydive_b601 Python package)</description>
   <maintainer email="37392625+kujak58@users.noreply.github.com">Hideki Shimobayashi</maintainer>
-  <license>TODO</license>
+  <license>Apache-2.0</license>
 
   <!-- skydive_b601 (the repository root, with motorbridge for the real arm)
        has no rosdep key: put it on the PYTHONPATH of the node (the Docker

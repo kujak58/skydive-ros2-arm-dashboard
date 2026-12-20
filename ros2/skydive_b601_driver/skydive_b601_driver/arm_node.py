@@ -636,8 +636,8 @@ class B601ArmNode(Node):
         self._diagnostics.publish(array)
 
 
-# The bus loop (ArmRunner thread) and the ROS callbacks share one GIL:
-# a short switch interval keeps a busy callback from holding the
+# The bus loop (ArmRunner thread) and the ROS callbacks share one GIL: a short
+# switch interval keeps a busy callback from holding the
 # loop past its 10 ms period.
 GIL_SWITCH_INTERVAL_S = 0.0005
 

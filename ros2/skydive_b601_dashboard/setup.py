@@ -17,7 +17,7 @@ setup(
     zip_safe=True,
     maintainer="Hideki Shimobayashi",
     description="Skydive dashboard for the B601-DM",
-    license="TODO",
+    license="Apache-2.0",
     entry_points={
         "console_scripts": [
             "camera_manager = skydive_b601_dashboard.camera_manager:main",

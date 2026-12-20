@@ -26,9 +26,10 @@ RUN uv venv /opt/venv --python /usr/bin/python3 --system-site-packages \
         "python-fcl>=0.7,<0.8"
 ENV PYTHONPATH=/opt/venv/lib/python3.12/site-packages
 
-# Seeed's arm URDF (reBotArmController_ROS2; the meshes are not needed). Their license is not
-# stated, so they are not in this repository: scripts/b601.sh fetches them into
-# third_party/seeed (git-ignored) on the machine it runs on, before the build.
+# Seeed's arm URDF (reBotArmController_ROS2; the meshes are not needed). Their package.xml
+# declares Apache-2.0 but the repository has no LICENSE file, so they are not in this
+# repository: scripts/b601.sh fetches them into third_party/seeed (git-ignored) on the
+# machine it runs on, before the build (see the README's License).
 # Fetched there and not here: the robot's network may not reach GitHub.
 COPY third_party/seeed /opt/seeed
 ENV SKYDIVE_URDF=/opt/seeed/src/rebotarm_bringup/description/DM/urdf/ReBot_Arm_DM.urdf

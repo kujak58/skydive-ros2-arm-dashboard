@@ -17,5 +17,5 @@ setup(
     zip_safe=True,
     maintainer="Hideki Shimobayashi",
     description="Start the B601-DM for the Skydive dashboard",
-    license="TODO",
+    license="Apache-2.0",
 )

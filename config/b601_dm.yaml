@@ -5,9 +5,9 @@
 # joint1..6). Zero is the folded resting pose where Seeed's calibration sets
 # the motor zeros. Motor angle = direction * joint position + offset_rad.
 #
-# NOT YET CHECKED ON HARDWARE: directions, the gripper's travel, speeds and
-# thresholds. The arm values come from an earlier driver, where the arm was
-# read and moved on the Jetson.
+# Checked on the author's B601-DM with its stock soft gripper (directions,
+# the gripper's travel, speeds, thresholds; joint4's range measured by hand).
+# Another unit may differ: see the README's first checks on hardware.
 
 name: b601-dm
 backend: damiao
