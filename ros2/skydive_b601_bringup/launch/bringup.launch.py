@@ -109,6 +109,12 @@ def generate_launch_description() -> LaunchDescription:
             "arm sags to under its weight (skydive_b601.sag)",
         ),
         DeclareLaunchArgument(
+            "wrist_stabilize",
+            default_value="true",
+            description="the wrist (joint4) keeps the gripper's pitch while joint2/3, "
+            "carrying the arm's weight, catch up with their goals",
+        ),
+        DeclareLaunchArgument(
             "control_mode",
             default_value="easy",
             description="the dashboard's jog buttons: easy (forward/left/up along the arm, "
@@ -169,6 +175,7 @@ def generate_launch_description() -> LaunchDescription:
                     "mock": arg("mock"),
                     "urdf": arg("urdf"),
                     "sag_correction": arg("sag_correction"),
+                    "wrist_stabilize": arg("wrist_stabilize"),
                     "namespace": arg("namespace"),
                     "mock_start_pose": arg("mock_start_pose"),
                     "enable_torque_on_start": arg("enable_torque_on_start"),

@@ -63,6 +63,8 @@ from std_srvs.srv import Trigger
 
 from skydive_b601 import ArmConfig, ArmError, ArmRunner, ArmState, B601Arm
 from skydive_b601.collision import CollisionModel, has_collision_shapes
+from skydive_b601.kinematics import Chain
+from skydive_b601.stabilize import WristStabilizer
 
 from .conversions import Gripper, JointNames, RequestError, or_nan
 from .ports import load_offsets, load_port, save_offsets, save_port, serial_ports
@@ -118,6 +120,14 @@ class B601ArmNode(Node):
         else:
             self.get_logger().warning(
                 "no self-collision check: no URDF with <collision> shapes (parameter 'urdf')"
+            )
+        self._stabilizer = None
+        if p["wrist_stabilize"] and p["urdf"]:
+            chain = Chain.from_urdf(p["urdf"], config)
+            self._stabilizer = WristStabilizer.from_chain(chain)
+            self.get_logger().info(
+                f"wrist stabilizer on: {self._stabilizer.wrist} makes up for "
+                + ", ".join(f"{n} ({s:+g})" for n, s in self._stabilizer.signs.items())
             )
         self._max_velocity = {j.name: j.max_velocity_rad_s for j in config.joints}
         if p["shutdown_pose"] and p["shutdown_pose"] not in config.poses:
@@ -232,6 +242,7 @@ class B601ArmNode(Node):
             rate_hz=self._rate_hz,
             command_timeout_s=self._command_timeout_s,
             motion_check=check,
+            goal_filter=self._stabilizer,
         )
         try:
             runner.start()
@@ -304,6 +315,9 @@ class B601ArmNode(Node):
             "urdf": "",
             # The self-collision check where the B601-DM sags to (skydive_b601.sag)
             "sag_correction": False,
+            # joint4 follows how far joint2 and joint3 are behind (measured),
+            # keeping the gripper's pitch while they move (needs the URDF)
+            "wrist_stabilize": True,
             "port": "",  # "" = the one in port_file, else wait for the dashboard
             "port_file": "",  # the last port connected is kept here ("" = not kept)
             # Zeros set with gripper_set_zero (JSON {joint: offset_rad}); "" = not kept

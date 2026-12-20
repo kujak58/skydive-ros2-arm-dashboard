@@ -240,3 +240,24 @@ def test_pose_move_segments():
     assert move.goal(0.5) == {"j": 0.5, "k": 0.0}
     assert move.goal(2.0) == {"j": 1.0, "k": 1.0}
     assert move.goal(3.0) is None
+
+
+def test_a_goal_filter_changes_what_is_sent_not_the_goal_held(config):
+    bus = MockBus(config)
+    arm = B601Arm(config, bus=bus)
+    arm.connect()
+
+    def nudge(goal, measured):
+        assert set(measured) >= {"joint1"}
+        return {**goal, "joint1": goal["joint1"] + 0.1}
+
+    runner = ArmRunner(arm, rate_hz=100.0, command_timeout_s=0.5, goal_filter=nudge)
+    runner.start()
+    try:
+        runner.enable_torque()
+        runner.submit_command({"joint1": 0.2})
+        wait_for(lambda: runner.latest_state().positions["joint1"] > 0.29)
+        assert runner.goal()["joint1"] == pytest.approx(0.2)
+    finally:
+        runner.stop()
+        arm.disconnect()

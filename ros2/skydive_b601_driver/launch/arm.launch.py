@@ -31,6 +31,11 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument(
             "sag_correction", default_value="false", description="check where the arm sags to"
         ),
+        DeclareLaunchArgument(
+            "wrist_stabilize",
+            default_value="true",
+            description="joint4 keeps the gripper's pitch while joint2/3 catch up",
+        ),
         DeclareLaunchArgument("enable_torque_on_start", default_value="false"),
         DeclareLaunchArgument(
             "mock_start_pose", default_value="", description="mock only: start in this YAML pose"
@@ -64,6 +69,7 @@ def generate_launch_description() -> LaunchDescription:
                 "mock": LaunchConfiguration("mock"),
                 "urdf": LaunchConfiguration("urdf"),
                 "sag_correction": LaunchConfiguration("sag_correction"),
+                "wrist_stabilize": LaunchConfiguration("wrist_stabilize"),
                 "mock_start_pose": LaunchConfiguration("mock_start_pose"),
                 "enable_torque_on_start": LaunchConfiguration("enable_torque_on_start"),
             },

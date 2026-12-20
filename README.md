@@ -81,7 +81,7 @@ WSL の Ubuntu にこのリポジトリを clone して、`local` で同じよ�
 | `test` | テスト |
 | `ports` | シリアルのアダプター一覧（SETTINGS にも出ます） |
 
-launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`、`sag_correction`、`control_mode`（`easy` が既定、従来の操作は `traditional`）。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
+launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`、`sag_correction`、`control_mode`（`easy` が既定、従来の操作は `traditional`）、`wrist_stabilize`（既定 `true`: J2・J3 が腕の重さで指令に遅れる分だけ J4 の指令をずらし、動いている間も手首の角度を保つ。最大 20°。`false` で切る）。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
 
 </details>
 

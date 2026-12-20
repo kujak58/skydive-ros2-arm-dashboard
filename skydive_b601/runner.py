@@ -125,10 +125,16 @@ class ArmRunner:
         command_timeout_s: float = 0.2,
         motion_check: Callable[[Mapping[str, float], Mapping[str, float]], str | None]
         | None = None,
+        goal_filter: Callable[[Mapping[str, float], Mapping[str, float]], dict[str, float]]
+        | None = None,
     ) -> None:
         """``motion_check(start, goal)``: why the motion from the measured
         positions to a commanded goal must not be made (e.g.
-        CollisionModel.check_motion), or None. Pose moves are not checked."""
+        CollisionModel.check_motion), or None. Pose moves are not checked.
+
+        ``goal_filter(goal, measured)``: the goal to send each cycle, from the
+        one held and the last measured positions (e.g. WristStabilizer); the
+        goal held and reported stays the one given."""
         if not (math.isfinite(rate_hz) and rate_hz > 0):
             raise ValueError(f"rate_hz must be > 0, got {rate_hz!r}")
         if not (math.isfinite(command_timeout_s) and command_timeout_s > 0):
@@ -141,6 +147,7 @@ class ArmRunner:
             )
         self._arm = arm
         self._motion_check = motion_check
+        self._goal_filter = goal_filter
         self._period_s = 1.0 / rate_hz
         self._timeout_s = command_timeout_s
         self._lock = threading.Lock()
@@ -405,6 +412,9 @@ class ArmRunner:
                 self._timed_out = True
             goal = self._next_goal(now)
         if goal is not None and self._arm.armed:
+            state = self._state  # only this thread sets it
+            if self._goal_filter is not None and state is not None:
+                goal = self._goal_filter(goal, state.positions)
             try:
                 self._arm.set_positions(goal)
             except CommandError as exc:
