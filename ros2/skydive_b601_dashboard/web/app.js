@@ -183,6 +183,8 @@ ros.subscribe(
     document.querySelectorAll(".tool-z-value").forEach((el) => (el.textContent = toolZmm));
     const [r, pi, y] = rpy(m.pose.orientation).map((v) => fixed((v * 180) / Math.PI, 0));
     $("rpy").textContent = `${r} / ${pi} / ${y}`;
+    const [tilt, twist] = tiltAndTwist(p, m.pose.orientation).map((v) => fixed((v * 180) / Math.PI, 0));
+    $("tilt-twist").textContent = `${tilt} / ${twist}`;
   },
   { throttle_rate: 100 },
 );
@@ -206,6 +208,25 @@ ros.subscribe(INSTRUCTION_TOPIC, "std_msgs/msg/String", (m) => {
     $("instruction-meta").textContent = `UPDATED ${time}`;
   }
 });
+
+// skydive_b601.arm_frame.tilt_and_twist: how far the gripper points below the
+// horizontal, and how far it has turned about that axis from level
+function tiltAndTwist(p, q) {
+  const { x, y, z, w } = q;
+  const pointing = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)];
+  const side = [2 * (x * y - w * z), 1 - 2 * (x * x + z * z), 2 * (y * z + w * x)];
+  const tilt = Math.asin(Math.max(-1, Math.min(1, -pointing[2])));
+  const heading = Math.atan2(p.y, p.x);
+  const across = [-Math.sin(heading), Math.cos(heading), 0];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const along = dot(across, pointing);
+  const level = across.map((v, i) => v - pointing[i] * along);
+  const norm = Math.hypot(...level);
+  if (norm < 1e-9) return [tilt, 0];
+  const l = level.map((v) => v / norm);
+  const cross = [l[1] * side[2] - l[2] * side[1], l[2] * side[0] - l[0] * side[2], l[0] * side[1] - l[1] * side[0]];
+  return [tilt, Math.atan2(dot(cross, pointing), dot(l, side))];
+}
 
 function rpy(q) {
   const { x, y, z, w } = q;
@@ -358,15 +379,31 @@ document.querySelectorAll("#move-step [data-mm]").forEach((button) => {
 
 const AXES = { x: 0, y: 1, z: 2 };
 
-// Buttons name directions as seen from behind the robot (its camera); they
-// send steps in the robot's base frame (+X forward, +Y left, +Z up)
+// control_mode, from the launch (config.json): EASY moves relative to the arm
+// (FORWARD along it, LEFT / RIGHT swing it, the gripper tilts and twists);
+// TRADITIONAL along the base axes, with roll / pitch / yaw
+let controlMode = "easy";
+function setControlMode(mode) {
+  controlMode = mode === "traditional" ? "traditional" : "easy";
+  document.body.classList.toggle("mode-easy", controlMode === "easy");
+  document.body.classList.toggle("mode-traditional", controlMode === "traditional");
+}
+fetch("config.json", { cache: "no-store" })
+  .then((r) => (r.ok ? r.json() : {}))
+  .then((c) => setControlMode(c.control_mode))
+  .catch(() => setControlMode("easy"));
+const jogFrame = () => (controlMode === "easy" ? "arm" : "base");
+
+// Buttons name directions as seen from behind the robot (its camera). In the
+// base frame (TRADITIONAL): +X forward, +Y left, +Z up; relative to the arm
+// (EASY): forward along it, left (a swing), up
 document.querySelectorAll("[data-move]").forEach((button) => {
   const [axis, sign] = button.dataset.move.split(",");
   button.onclick = () => {
     const translation = [0, 0, 0];
     translation[AXES[axis]] = (Number(sign) * stepMm()) / 1000;
     act(`${button.dataset.name} ${stepMm()} mm`, "jog", () =>
-      call("jog", { translation_m: translation, rotation_rad: [0, 0, 0] }),
+      call("jog", { translation_m: translation, rotation_rad: [0, 0, 0], frame: jogFrame() }),
     );
   };
 });
@@ -389,7 +426,18 @@ document.querySelectorAll("[data-turn]").forEach((button) => {
     const rotation = [0, 0, 0];
     rotation[AXES[axis]] = (Number(sign) * rotDeg * Math.PI) / 180;
     act(`${button.dataset.name} ${rotDeg}°`, "jog", () =>
-      call("jog", { translation_m: [0, 0, 0], rotation_rad: rotation }),
+      call("jog", { translation_m: [0, 0, 0], rotation_rad: rotation, frame: "base" }),
+    );
+  };
+});
+// EASY: [twist, tilt, 0] relative to the arm
+document.querySelectorAll("[data-easy-turn]").forEach((button) => {
+  const [index, sign] = button.dataset.easyTurn.split(",").map(Number);
+  button.onclick = () => {
+    const rotation = [0, 0, 0];
+    rotation[index] = (sign * rotDeg * Math.PI) / 180;
+    act(`${button.dataset.name} ${rotDeg}°`, "jog", () =>
+      call("jog", { translation_m: [0, 0, 0], rotation_rad: rotation, frame: "arm" }),
     );
   };
 });

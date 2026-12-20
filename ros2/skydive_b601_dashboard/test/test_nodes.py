@@ -72,10 +72,10 @@ def call(executor, client, srv_type, name, request):
     return future.result()
 
 
-def jog(executor, client, translation=(0.0, 0.0, 0.0), rotation=(0.0, 0.0, 0.0)):
+def jog(executor, client, translation=(0.0, 0.0, 0.0), rotation=(0.0, 0.0, 0.0), frame=""):
     return call(
         executor, client, Jog, "jog",
-        Jog.Request(translation_m=list(translation), rotation_rad=list(rotation)),
+        Jog.Request(translation_m=list(translation), rotation_rad=list(rotation), frame=frame),
     )  # fmt: skip
 
 
@@ -112,6 +112,31 @@ def test_jog_steps_move_the_tool(ros):
 
     far = jog(executor, client, (0.0, 0.0, -1.0))
     assert not far.success and ("out of reach" in far.message or "singularity" in far.message)
+
+
+def test_easy_steps_are_relative_to_the_arm(ros):
+    executor, client, seen = ros
+    assert call(executor, client, Trigger, "enable_torque", Trigger.Request()).success
+    spin_until(executor, lambda: seen["pose"])
+    start = seen["pose"][-1].pose.position
+    radius = np.hypot(start.x, start.y)
+
+    # LEFT swings the arm: the fingertips on a circle about the base, as high
+    left = jog(executor, client, (0.0, 0.05, 0.0), frame="arm")
+    assert left.success, left.message
+    angle = 0.05 / radius
+
+    def swung():
+        p = seen["pose"][-1].pose.position
+        return (p.x, p.y, p.z) == pytest.approx(
+            (radius * np.cos(angle), radius * np.sin(angle), start.z), abs=3e-3
+        )
+
+    spin_until(executor, swung, timeout_s=6.0)
+    spin_until(executor, lambda: seen["active"][-1] is False)
+
+    bad = jog(executor, client, (0.02, 0.0, 0.0), frame="tool")
+    assert not bad.success and "unknown frame 'tool'" in bad.message
 
 
 def test_a_jog_the_collision_check_refuses_is_not_started(ros):

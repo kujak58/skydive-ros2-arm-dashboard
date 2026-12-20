@@ -1,10 +1,18 @@
-# Move the tool (Seeed's end_link: the gripper tip) by one step: a straight
-# line and a rotation about the base axes at the tool point, both in the base
-# frame (base_link: +x forward, +y left, +z up). A step asked for while one is
-# moving starts where that one ends. Refused whole if any pose on the way is
-# out of reach or too close to a singularity.
+# Move the tool (Seeed's end_link: the gripper tip) by one step, at the tool
+# point. A step asked for while one is moving starts where that one ends.
+# Refused whole if any pose on the way is out of reach or too close to a
+# singularity.
+#
+# frame "" or "base" (the dashboard's TRADITIONAL mode): a straight line and a
+# rotation about the base axes, both in the base frame (base_link: +x forward,
+# +y left, +z up); rotation_rad is a rotation vector: x roll, y pitch, z yaw.
+# frame "arm" (EASY mode, skydive_b601.arm_frame): translation_m = forward
+# (horizontally along the arm), left (the arm swings about the base's
+# vertical axis by this arc), up; rotation_rad = twist (about the gripper's
+# pointing axis), tilt (+ down, about the horizontal axis across the arm), 0.
 float64[3] translation_m
-float64[3] rotation_rad    # rotation vector: x roll, y pitch, z yaw
+float64[3] rotation_rad
+string frame
 ---
 bool success
 string message

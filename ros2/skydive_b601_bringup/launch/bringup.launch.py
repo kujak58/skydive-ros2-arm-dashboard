@@ -109,6 +109,12 @@ def generate_launch_description() -> LaunchDescription:
             "arm sags to under its weight (skydive_b601.sag)",
         ),
         DeclareLaunchArgument(
+            "control_mode",
+            default_value="easy",
+            description="the dashboard's jog buttons: easy (forward/left/up along the arm, "
+            "tilt and twist of the gripper) or traditional (base axes, roll/pitch/yaw)",
+        ),
+        DeclareLaunchArgument(
             "port",
             default_value="",
             description="USB-CAN adapter; empty: the last one used, else choose it in SETTINGS",
@@ -193,7 +199,14 @@ def generate_launch_description() -> LaunchDescription:
         Node(
             package="skydive_b601_dashboard",
             executable="web_server",
-            arguments=["--port", arg("dashboard_port"), "--address", arg("address")],
+            arguments=[
+                "--port",
+                arg("dashboard_port"),
+                "--address",
+                arg("address"),
+                "--control-mode",
+                arg("control_mode"),
+            ],  # fmt: skip
             output="screen",
             condition=IfCondition(arg("dashboard")),
         ),

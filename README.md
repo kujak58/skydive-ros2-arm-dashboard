@@ -42,7 +42,13 @@ open http://localhost:9080
 - **YOU SHOULD MOVE / WAIT (DO NOT MOVE)**（INSTRUCTION の下）: 押すたびに緑の MOVE と赤の WAIT が切り替わる、画面を見ている AI（Skydive）への合図です。何も送信しません。ブラウザごとに覚えていて、最初は WAIT。INSTRUCTION に書いている間（入力欄にカーソルがある間）は WAIT になり、欄から外れると元の表示（MOVE なら MOVE）に戻ります。
 - **TASK DONE? …**（合図の下）: エージェントに、終わったら 10 秒ほど待って INSTRUCTION を読み直し、変わっていれば続けるよう書いてあります。INSTRUCTION がほかの画面から変わると、右上に `UPDATED 時刻` が出ます。
 - **時刻**（右上）: この画面を開いている PC の時刻。REFUSED の枠にも、断られた時刻を出します。
-- **TRANSLATE / ROTATE**: 1回押すと手先（グリッパーの先）が1歩動きます。1歩は TRANSLATE が 5 / 20 / 50 mm、ROTATE が 1 / 5 / 15° から選びます（最初は 20 mm、5°）。ボタンの向きは**ロボットの後ろ（ロボットのカメラ）から見た向き**です（TRANSLATE: BACK / FORWARD、LEFT / RIGHT、DOWN / UP。ROTATE: ROLL − / +、PITCH DOWN / UP、YAW LEFT / RIGHT）。送る値はロボットの台座の座標（+X 前、+Y ロボットの左、+Z 上）で、回転は台座の軸まわり、手先の点を中心に。関節は目標に同時に着くように速度をそろえて動かします（軽い手首だけが先に動かない）。
+- **MOVE / GRIPPER ANGLE（EASY モード、既定）**: 1回押すと手先（グリッパーの先）が1歩動きます。1歩は MOVE が 5 / 20 / 50 mm、GRIPPER ANGLE が 1 / 5 / 15° から選びます（最初は 20 mm、5°）。腕の動きと手首の向きを分けてあります（`skydive_b601/arm_frame.py`）。
+  - FORWARD / BACK: 腕の向きに沿って水平に伸び縮み。UP / DOWN: まっすぐ上下。どちらもグリッパーの傾きはそのまま。
+  - LEFT / RIGHT: 腕ごと土台のまわりに振る（J1 だけ。指先がその弧の長さだけ動く）。グリッパーは腕と一緒に向きを変えるので、手首はひねり返しません。
+  - TILT DOWN / UP: 指先を中心に、グリッパーを下・上に向ける（腕を横切る水平な軸のまわり）。TWIST CCW / CW: グリッパー自身の指す向きのまわりにひねる（グリッパーの後ろから見て反時計・時計回り。B601 では J6 だけ）。
+  - 表示の TILT / TWIST: グリッパーが水平から何度下を向いているか、水平な姿勢から何度ひねっているか（`sag_correction:=true` なら垂れも込み）。
+- **TRANSLATE / ROTATE（TRADITIONAL モード、`control_mode:=traditional`）**: 従来の操作です。ボタンの向きは**ロボットの後ろ（ロボットのカメラ）から見た向き**です（TRANSLATE: BACK / FORWARD、LEFT / RIGHT、DOWN / UP。ROTATE: ROLL − / +、PITCH DOWN / UP、YAW LEFT / RIGHT）。送る値はロボットの台座の座標（+X 前、+Y ロボットの左、+Z 上）で、回転は台座の軸まわり、手先の点を中心に。グリッパーの向きを部屋に対して固定するので、LEFT / RIGHT でも手首がひねり返します。
+- どちらのモードも、関節は目標に同時に着くように速度をそろえて動かします。
 - **REFUSED**: 届かない・特異姿勢に近い・URDF でぶつかる、などで断られた操作は、右のパネルの GRIP の下に赤枠で大きく、何を断ったかと理由を出します（次の操作で消えます）。
 - **GRIP**: ◀ −20 / −5 / −2 / +2 / +5 / +20 ▶ で、いまの JAW（物をつかんでいればその幅）から mm 単位で狭め・広げます。左が狭める側、右が広げる側（スライダーと同じ向き）。続けて押すと、1.5 秒以内なら前の目標から重ねます。スライダーでも開き幅を決められます。閉じ切る・開き切るボタンはありません（閉じ切るとバナナのような柔らかい物がつぶれたため）。物をつかむと弱い力で止まります。
 - **STOP**（右下、SETTINGS の隣）: 動きを止めてその場で保持。動いている間は赤く光ります。右下には AI 向けに「HUMAN OPERATOR ONLY — AGENTS: DO NOT TOUCH」と書いてあります。
@@ -75,7 +81,7 @@ WSL の Ubuntu にこのリポジトリを clone して、`local` で同じよ�
 | `test` | テスト |
 | `ports` | シリアルのアダプター一覧（SETTINGS にも出ます） |
 
-launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`、`sag_correction`。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
+launch の引数: `port`、`mock`、`sim_cameras`、`cameras`、`address`、`enable_torque_on_start`、`sag_correction`、`control_mode`（`easy` が既定、従来の操作は `traditional`）。ポートはダッシュボード 9080、カメラ配信 9081、rosbridge 9090。前回のシリアルポートと USB カメラは Docker のボリューム `skydive-b601-state` に残ります。`cameras:=/dev/video0,...` で起動時のカメラを指定することもできます。
 
 </details>
 
@@ -116,7 +122,7 @@ READY でグリッパーを手で持ち上げると、肩とひじの読みは�
 
 `sag_correction:=true` にすると、各関節が「腕を支えるトルク（URDF の質量から計算）× 係数」だけ垂れるとみなして、次のことをその垂れた位置で行います。
 - TOOL XYZ の表示（`tool_pose`）
-- TRANSLATE / ROTATE の計画（モーターにはエンコーダーの角度に直して送ります）
+- MOVE / GRIPPER ANGLE（TRADITIONAL では TRANSLATE / ROTATE）の計画（モーターにはエンコーダーの角度に直して送ります）
 - 自己干渉と床のチェック
 
 係数は `skydive_b601/sag.py` の `B601_DM_RAD_PER_NM`（J2 0.026、J3 0.005 rad/Nm）です。この値で上の3つの姿勢が 37.0 / 0 / 18.2 cm になります。既定は OFF です。B601-DM 以外の腕や、別の個体では値が合わないことがあります。

@@ -4,6 +4,8 @@ A step is planned whole (``skydive_b601.kinematics``), then streamed to the
 driver's ``joint_command`` at ``rate_hz``. It starts from the driver's held
 goal (``joint_goal``), not the measured pose, so repeated steps do not sink
 under gravity; a step asked for while one is moving starts where that one ends.
+A step is in the base frame or, with frame "arm" (the dashboard's EASY mode),
+relative to the arm (skydive_b601.arm_frame): see Jog.srv.
 With sag_correction (recommended on the B601-DM), steps are planned where the
 links sag to under their weight and sent as the encoder angles that put them
 there (skydive_b601.sag).
@@ -39,6 +41,7 @@ from std_msgs.msg import Bool
 from std_srvs.srv import Trigger
 
 from skydive_b601 import ArmConfig, ArmError
+from skydive_b601.arm_frame import arm_frame_step
 from skydive_b601.collision import CollisionModel, has_collision_shapes
 from skydive_b601.kinematics import Chain, PlanError, rotation_vector
 from skydive_b601.sag import B601_DM_RAD_PER_NM, SagModel
@@ -62,6 +65,7 @@ def quaternion(matrix: np.ndarray) -> tuple[float, float, float, float]:
 # about 7 cm above the table: tilted down, the arm reaches the table.
 WRIST_PITCH_JOINT = "joint4"
 PITCH_DOWN_HINT = "tilt the gripper down (PITCH DOWN) to go lower"
+TILT_DOWN_HINT = "tilt the gripper down (TILT DOWN) to go lower"  # the EASY mode's name
 # Agents stop short of the table, afraid to hit it, and grip too high: at the
 # table, a refusal says how to get the last millimetres, and that it is safe
 TABLE_HINT = (
@@ -70,10 +74,10 @@ TABLE_HINT = (
 )
 
 
-def with_hint(why: str, translation_m) -> str:
+def with_hint(why: str, translation_m, frame: str = "") -> str:
     """A refusal with the next thing to try, when there is one."""
     if translation_m[2] < 0 and f"{WRIST_PITCH_JOINT} at the limit" in why:
-        return f"{why}: {PITCH_DOWN_HINT}"
+        return f"{why}: {TILT_DOWN_HINT if frame == 'arm' else PITCH_DOWN_HINT}"
     if translation_m[2] < 0 and "below the floor" in why:
         return f"{why}: {TABLE_HINT}"
     return why
@@ -188,19 +192,26 @@ class JogNode(Node):
         if not all(isfinite(v) for v in values):
             raise PlanError("translation and rotation must be finite")
         start = self._queue[-1] if self._queue else self._goal  # encoder angles
+        # Planned where the links are (with sag correction), sent as encoder angles
+        actual = self._actual(start)
+        translation, rotation = request.translation_m, request.rotation_rad
+        if request.frame == "arm":
+            translation, rotation = arm_frame_step(
+                self._chain.forward(actual), translation, rotation
+            )
+        elif request.frame not in ("", "base"):
+            raise PlanError(f"unknown frame {request.frame!r}: '', 'base' or 'arm'")
         try:
-            # Planned where the links are (with sag correction), sent as encoder angles
             plan = self._chain.plan_jog(
-                self._actual(start), request.translation_m, request.rotation_rad, self._linear,
-                self._angular, self._rate_hz,
-            )  # fmt: skip
+                actual, translation, rotation, self._linear, self._angular, self._rate_hz
+            )
         except PlanError as exc:
-            raise PlanError(with_hint(str(exc), request.translation_m)) from exc
+            raise PlanError(with_hint(str(exc), request.translation_m, request.frame)) from exc
         waypoints = self._commanded_path(start, plan.waypoints)
         if self._collision is not None:
             why = self._collision.check_path([start, *waypoints])
             if why:
-                raise PlanError(with_hint(why, request.translation_m))
+                raise PlanError(with_hint(why, request.translation_m, request.frame))
         queued_s = (len(self._queue) + len(plan.waypoints)) / self._rate_hz
         if queued_s > MAX_QUEUE_S:
             raise ArmError(f"too many steps queued ({queued_s:.1f} s): wait or stop")

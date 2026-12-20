@@ -6,7 +6,7 @@
   <title>SKYDIVE · B601-DM</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="mode-easy">
   <main class="stage">
     <header class="masthead">
       <div class="brand">
@@ -30,7 +30,8 @@
       </div>
       <dl class="readout">
         <div><dt>TOOL XYZ</dt><dd><span id="xyz">— / — / —</span><small>mm</small></dd></div>
-        <div><dt>RPY</dt><dd><span id="rpy">— / — / —</span><small>deg</small></dd></div>
+        <div class="traditional-only"><dt>RPY</dt><dd><span id="rpy">— / — / —</span><small>deg</small></dd></div>
+        <div class="easy-only"><dt>TILT / TWIST</dt><dd><span id="tilt-twist">— / —</span><small>deg</small></dd></div>
         <div><dt>JAW</dt><dd><span id="jaw">—</span><small>mm</small></dd></div>
       </dl>
       <div class="joints" id="joints"></div>
@@ -49,7 +50,7 @@
     <div class="scroll">
       <div class="motion">
         <section class="block">
-          <div class="label"><span class="idx">02</span><span title="As seen from behind the robot (its camera). In the robot's base frame: forward +X, left +Y, up +Z">TRANSLATE</span><span class="label-value"><b id="step-mm-value">20</b> mm / STEP</span></div>
+          <div class="label"><span class="idx">02</span><span class="traditional-only" title="As seen from behind the robot (its camera). In the robot's base frame: forward +X, left +Y, up +Z">TRANSLATE</span><span class="easy-only" title="FORWARD / BACK along the arm, LEFT / RIGHT swing the whole arm about the base, UP / DOWN straight up and down. The gripper keeps its tilt">MOVE</span><span class="label-value"><b id="step-mm-value">20</b> mm / STEP</span></div>
           <div class="row three segmented" id="move-step" role="radiogroup" aria-label="Translation step">
             <button class="btn" data-mm="5" role="radio">5 mm</button>
             <button class="btn active" data-mm="20" role="radio" aria-checked="true">20 mm</button>
@@ -66,13 +67,20 @@
         </section>
 
         <section class="block">
-          <div class="label"><span class="idx">03</span><span title="As seen from behind the robot (its camera), around the tool point. About the base axes: roll X, pitch Y (left), yaw Z (up)">ROTATE</span><span class="label-value"><b id="rot-step-value">5</b>° / STEP</span></div>
+          <div class="label"><span class="idx">03</span><span class="traditional-only" title="As seen from behind the robot (its camera), around the tool point. About the base axes: roll X, pitch Y (left), yaw Z (up)">ROTATE</span><span class="easy-only" title="About the fingertips: TILT points the gripper down or up, TWIST turns it about its own pointing axis (as seen from behind the gripper)">GRIPPER ANGLE</span><span class="label-value"><b id="rot-step-value">5</b>° / STEP</span></div>
           <div class="row three segmented" id="rot-step" role="radiogroup" aria-label="Rotation step">
             <button class="btn" data-deg="1" role="radio">1°</button>
             <button class="btn active" data-deg="5" role="radio">5°</button>
             <button class="btn" data-deg="15" role="radio">15°</button>
           </div>
-          <div class="row two jog">
+          <p class="mode-hint easy-only">ABOUT THE FINGERTIPS. TWIST: AS SEEN FROM BEHIND THE GRIPPER</p>
+          <div class="row two jog easy-only">
+            <button class="btn needs-armed" data-easy-turn="1,1" data-name="TILT DOWN">TILT DOWN</button>
+            <button class="btn needs-armed" data-easy-turn="1,-1" data-name="TILT UP">TILT UP</button>
+            <button class="btn needs-armed" data-easy-turn="0,-1" data-name="TWIST CCW" title="Counterclockwise, as seen from behind the gripper">TWIST CCW</button>
+            <button class="btn needs-armed" data-easy-turn="0,1" data-name="TWIST CW" title="Clockwise, as seen from behind the gripper">TWIST CW</button>
+          </div>
+          <div class="row two jog traditional-only">
             <button class="btn needs-armed" data-turn="x,-1" data-name="ROLL −">ROLL −</button>
             <button class="btn needs-armed" data-turn="x,1" data-name="ROLL +">ROLL +</button>
             <button class="btn needs-armed" data-turn="y,1" data-name="PITCH DOWN">PITCH DOWN</button>
